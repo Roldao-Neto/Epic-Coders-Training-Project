@@ -1,0 +1,38 @@
+# AGENTS.md
+
+## Rules
+
+- Never do git commands, only the human user is allowed to do them. If requested, you must list the commands the user must execute.
+- After finishing a coding task or feature, always perform all tests and update the documentation.
+- All documentation is supposed to be as clean as possible for human reading, so it must be concise. Do not explain concepts, the code must document itself with meaningful variable and function names.
+
+## Project Overview
+
+Epic Coders platform for training and teaching the students of the Competitive Programming project from UNIFEI. The platform is supposed to help the professors on the training of new students and creating a community with previous and current members, with possible future expansion for other institutions.
+
+Currently, the project is in the first development stage, with no code. The MVP aims to follow the following steps:
+
+1) build a basic authentication and authorization system (GitHub only for the MVP).
+2) Program the Backend First with no Frontend.
+3) Write tests and validate the code, help the user manually test the endpoints with Bruno.
+4) Program the Frontend.
+
+System admin priviledges have not been decided just yet. The goal is to be the standart first now.
+
+## Where to Search for Information Before Coding
+
+- Backend and Postgres Instructions: `docs/backend_guidelines.md`
+- Frontend Instructions: `docs/frontend_guidelines.md`
+- Test Instructions: `docs/test_guidelines.md`
+
+## Build and Test Commands
+
+// TODO -> Project not yet implemented
+
+## Technologies
+
+- Docker Compose
+- Database: PostgreSQL
+- Backend: ASP.NET
+
+// TODO -> Not all technologies have been decided 
