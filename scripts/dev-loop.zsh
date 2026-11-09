@@ -1,0 +1,116 @@
+#!/bin/zsh
+# Automated implementation loop: planner -> writer -> reviewer.
+# Agents never run git; the human reviews and commits.
+
+set -uo pipefail
+
+REPO_ROOT=${0:A:h:h}
+CURRENT_PLAN=docs/plans/current.md
+ARCHIVE_DIR=docs/plans/archive
+
+PLANNER_MODEL=${PLANNER_MODEL:-zai/glm-5.3}
+WRITER_MODEL=${WRITER_MODEL:-opencode/deepseek-v4.1-flash-free}
+REVIEWER_MODEL=${REVIEWER_MODEL:-zai/glm-5.3}
+
+MAX_CYCLES=${MAX_CYCLES:-10}
+MAX_FIX_ROUNDS=${MAX_FIX_ROUNDS:-3}
+
+log() { print -u2 -- "[dev-loop] $*" }
+
+agent_text() { # agent model title prompt -> assistant text
+  local agent=$1 model=$2 title=$3 prompt=$4
+  opencode run --agent "$agent" --model "$model" --auto \
+    --title "$title" "$prompt" |
+    jq -r 'select(.type == "text") | .part.text'
+}
+
+unchecked_count() {
+  local count
+  count=$(grep -c '^- \[ \]' "$CURRENT_PLAN" 2>/dev/null) || count=0
+  print -- "$count"
+}
+
+if ! command -v jq >/dev/null; then
+  log "jq is required (brew install jq)"
+  exit 1
+fi
+
+cd "$REPO_ROOT" || exit 1
+mkdir -p "$ARCHIVE_DIR"
+
+cycle=0
+fix_rounds=0
+
+while ((cycle < MAX_CYCLES)); do
+  # Start a new plan when the current one is finished or missing.
+  if [[ ! -f $CURRENT_PLAN ]] || (( $(unchecked_count) == 0 )); then
+    if [[ -f $CURRENT_PLAN ]]; then
+      mv "$CURRENT_PLAN" "$ARCHIVE_DIR/$(date +%Y%m%d-%H%M%S).md"
+      log "plan complete, archived"
+    fi
+
+    log "planner: planning next roadmap item"
+    planner_reply=$(agent_text planner "$PLANNER_MODEL" "dev-loop: plan" \
+      "Plan the next roadmap item into $CURRENT_PLAN.") || exit 1
+    print -- "$planner_reply"
+
+    if print -r -- "$planner_reply" | grep -q 'PLAN: DONE'; then
+      log "roadmap complete"
+      exit 0
+    fi
+    if print -r -- "$planner_reply" | grep -q '^BLOCKED:'; then
+      log "planner blocked, stopping for human"
+      exit 1
+    fi
+    if (( $(unchecked_count) == 0 )); then
+      log "planner wrote no steps, stopping for human"
+      exit 1
+    fi
+  fi
+
+  ((cycle += 1))
+
+  log "cycle $cycle: writer"
+  writer_reply=$(agent_text writer "$WRITER_MODEL" "dev-loop: write #$cycle" \
+    "Implement the first unchecked step of $CURRENT_PLAN.") || exit 1
+  print -- "$writer_reply"
+
+  if print -r -- "$writer_reply" | grep -q '^BLOCKED:'; then
+    log "writer blocked, stopping for human"
+    exit 1
+  fi
+
+  while true; do
+    log "cycle $cycle: reviewer"
+    review=$(agent_text reviewer "$REVIEWER_MODEL" "dev-loop: review #$cycle" \
+      "Review the latest completed step of $CURRENT_PLAN.") || exit 1
+    print -- "$review"
+
+    if print -r -- "$review" | grep -q 'VERDICT: NEEDS_HUMAN'; then
+      log "reviewer requests a human decision, stopping"
+      exit 1
+    fi
+    if print -r -- "$review" | grep -q 'VERDICT: FIX'; then
+      ((fix_rounds += 1))
+      if ((fix_rounds > MAX_FIX_ROUNDS)); then
+        log "too many fix rounds, stopping for human"
+        exit 1
+      fi
+      log "cycle $cycle: writer fixes review findings (round $fix_rounds)"
+      writer_reply=$(agent_text writer "$WRITER_MODEL" "dev-loop: fix #$cycle" \
+        "Fix the reviewer findings below. Do not start a new plan step.
+
+$review") || exit 1
+      print -- "$writer_reply"
+      continue
+    fi
+    if print -r -- "$review" | grep -q 'VERDICT: CONTINUE'; then
+      fix_rounds=0
+      break
+    fi
+    log "reviewer gave no verdict, stopping for human"
+    exit 1
+  done
+done
+
+log "reached MAX_CYCLES=$MAX_CYCLES, stopping"
