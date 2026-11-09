@@ -9,6 +9,7 @@ public class Comment
     public required DateTime Date { get; set; }
     public DateTime? DeletedWhen { get; set; }
 
+    public Comment? Parent { get; set; }
     public List<Comment> Comments { get; set; } = [];
     public required User Author { get; set; }
 }

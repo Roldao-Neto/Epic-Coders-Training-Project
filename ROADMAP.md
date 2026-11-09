@@ -10,7 +10,7 @@ Implementation order for the MVP defined in `AGENTS.md`. Domain model: `docs/cla
 - [x] Class diagram
 - [x] Entities (`backend/Models/`)
 - [x] `AppDbContext` + DI registration + connection string
-- [ ] Entity configurations (`backend/Data/Configurations/`): TPH for `Account`, unique indexes (`Username`, `Email`), string lengths, FKs with `Restrict` delete, N:N join tables
+- [x] Entity configurations (`backend/Data/Configurations/`): TPH for `Account`, unique indexes (`Username`, `Email`), string lengths, FKs with `Restrict` delete, N:N join tables
 - [ ] `InitialCreate` migration, applied on the container, tables verified
 
 ## 2. Authentication & Authorization
