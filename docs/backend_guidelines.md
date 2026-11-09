@@ -5,6 +5,7 @@
 - No hard deletes. Deletion is always soft: set the nullable `DeletedWhen` and keep the row and its references (audit, moderation and legal evidence).
 - Account deletion is deactivation: revoke login and the GitHub OAuth link, keep the account's content and references.
 - Deleted comments stay in the thread: the row is kept, the text is never returned, and the API renders `[comentário removido]` in its place.
+- Migrations must be always auto-generated and never written from scratch.
 
 ## Schema Conventions
 

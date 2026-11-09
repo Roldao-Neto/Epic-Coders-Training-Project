@@ -27,7 +27,22 @@ System admin priviledges have not been decided just yet. The goal is to be the s
 
 ## Build and Test Commands
 
-// TODO -> Project not yet implemented
+Ensure `.env` is correctly set and run:
+
+```bash
+docker compose up -d postgres_db     # database only, the backend image has no Dockerfile yet
+docker compose ps                    # wait for postgres_db: healthy
+
+cd backend
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update   # apply migrations
+dotnet build
+```
+
+Verify the schema:
+
+```bash
+docker compose exec postgres_db psql -U epic -d epic_coders -c '\dt'
+```
 
 ## Technologies
 
@@ -35,4 +50,4 @@ System admin priviledges have not been decided just yet. The goal is to be the s
 - Database: PostgreSQL
 - Backend: ASP.NET
 
-// TODO -> Not all technologies have been decided 
+// TODO -> Not all technologies have been decided

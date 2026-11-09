@@ -17,6 +17,7 @@ public class CommentConfiguration : IEntityTypeConfiguration<Comment>
 
         builder.HasMany(comment => comment.Comments)
             .WithOne(comment => comment.Parent)
+            .HasForeignKey("ParentId")
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

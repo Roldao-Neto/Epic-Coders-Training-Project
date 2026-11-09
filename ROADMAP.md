@@ -4,16 +4,16 @@ Implementation order for the MVP defined in `AGENTS.md`. Domain model: `docs/cla
 
 **Per-slice loop** (applies to every feature in phase 3): DTOs → service with invariants → controller → Bruno collection → xUnit tests → update docs.
 
-## 1. Foundation — Schema & Database (current)
+## 1. Foundation — Schema & Database
 
 - [x] Compose + Postgres + env config (`compose.yaml`, `.env.example`)
 - [x] Class diagram
 - [x] Entities (`backend/Models/`)
 - [x] `AppDbContext` + DI registration + connection string
 - [x] Entity configurations (`backend/Data/Configurations/`): TPH for `Account`, unique indexes (`Username`, `Email`), string lengths, FKs with `Restrict` delete, N:N join tables
-- [ ] `InitialCreate` migration, applied on the container, tables verified
+- [x] `InitialCreate` migration, applied on the container, tables verified
 
-## 2. Authentication & Authorization
+## 2. Authentication & Authorization (current)
 
 - [ ] GitHub OAuth: login + callback
 - [ ] Token/session issuing
