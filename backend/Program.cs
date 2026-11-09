@@ -1,16 +1,27 @@
 using backend.Data;
+using backend.Extensions;
+using backend.Services;
+
 using Microsoft.EntityFrameworkCore;
+
+AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultScheme", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddGitHubAuthentication(builder.Configuration);
 
 var app = builder.Build();
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// Entry point for WebApplicationFactory in the test project.
+public partial class Program;

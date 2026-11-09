@@ -36,6 +36,7 @@ docker compose ps                    # wait for postgres_db: healthy
 cd backend
 ASPNETCORE_ENVIRONMENT=Development dotnet ef database update   # apply migrations
 dotnet build
+dotnet test tests/EpicCoders.Tests
 ```
 
 Verify the schema:

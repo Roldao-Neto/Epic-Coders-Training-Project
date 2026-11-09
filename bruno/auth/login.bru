@@ -1,0 +1,48 @@
+meta {
+  name: login
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{host}}/api/auth/login
+  body: none
+  auth: none
+}
+
+docs {
+  Challenges the GitHub OAuth 2.0 scheme. The response is a 302 to
+  https://github.com/login/oauth/authorize carrying client_id, scope,
+  response_type, redirect_uri and state.
+
+  GitHub:ClientId (and ClientSecret) must be set with dotnet user-secrets, otherwise the
+  backend refuses to start (options validation).
+
+  Manual callback round-trip with real credentials: see callback.md.
+}
+
+tests {
+  const location = res.getHeader("Location");
+
+  test("answers 302 to the GitHub authorization endpoint", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(location.startsWith("https://github.com/login/oauth/authorize?")).to.be.true;
+  });
+
+  test("carries client_id, scope, redirect_uri and state", function () {
+    const host = bru.getEnvVar("host").replace(/\/$/, "");
+
+    expect(location).to.match(/[?&]client_id=[^&]+/);
+    expect(location).to.include("scope=read%3Auser%20user%3Aemail");
+    expect(location).to.include("response_type=code");
+    expect(location).to.include(`redirect_uri=${encodeURIComponent(host + "/api/auth/callback")}`);
+    expect(location).to.match(/[?&]state=[^&]+/);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}

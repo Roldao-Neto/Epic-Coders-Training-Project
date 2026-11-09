@@ -1,0 +1,41 @@
+using backend.Configuration;
+using backend.Services;
+
+namespace backend.Extensions;
+
+public static class AuthenticationExtensions
+{
+    public static IServiceCollection AddGitHubAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<GitHubOptions>()
+            .Bind(configuration.GetSection(GitHubOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddHttpClient<GitHubUserClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.github.com/");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("EpicCoders");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        });
+
+        services.AddScoped<GitHubOAuthEvents>();
+
+        var github = configuration.GetSection(GitHubOptions.SectionName).Get<GitHubOptions>() ?? new GitHubOptions();
+
+        services.AddAuthentication()
+            .AddOAuth(GitHubOptions.Scheme, options =>
+            {
+                options.ClientId = github.ClientId;
+                options.ClientSecret = github.ClientSecret;
+                options.CallbackPath = github.CallbackPath;
+                options.AuthorizationEndpoint = "https://github.com/login/oauth/authorize";
+                options.TokenEndpoint = "https://github.com/login/oauth/access_token";
+                options.Scope.Add("read:user");
+                options.Scope.Add("user:email");
+                options.EventsType = typeof(GitHubOAuthEvents);
+            });
+
+        return services;
+    }
+}

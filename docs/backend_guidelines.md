@@ -7,6 +7,28 @@
 - Deleted comments stay in the thread: the row is kept, the text is never returned, and the API renders `[comentário removido]` in its place.
 - Migrations must be always auto-generated and never written from scratch.
 
+## Program.cs
+
+- `Program.cs` is the composition root only: service registration, middleware order, `app.Run()`. No business, protocol, or I/O logic.
+- Framework wiring lives in `backend/Extensions/` as `AddXxx` extension methods; config sections bind to typed options in `backend/Configuration/`, validated on startup.
+- Services own the logic (`backend/Services/`); controllers only translate between HTTP and service calls.
+
+## Configuration
+
+- `GitHub:ClientId` and `GitHub:ClientSecret` are never committed. Locally set them with `dotnet user-secrets set "GitHub:ClientId" <value>` (same for `ClientSecret`); deployments use the `GitHub__ClientId` / `GitHub__ClientSecret` environment variables.
+- `GitHub:CallbackPath` is `/api/auth/callback` and must match the callback URL registered in the GitHub OAuth app.
+
+## Authentication
+
+- `GET /api/auth/login` challenges the `GitHub` OAuth 2.0 scheme, registered by `AddGitHubAuthentication` (`backend/Extensions/AuthenticationExtensions.cs`).
+- `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
+- The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account and maps the claims: `NameIdentifier` = GitHub id, `Name` = login, `Email` = resolved email, `urn:github:name` = profile name.
+- `GitHubUserClient` (`backend/Services/GitHubUserClient.cs`) reads `/user` and falls back to the primary verified `/user/emails` entry.
+- Accounts are matched by `Email`: an existing account only gets `LastLogin` refreshed; a new one is created as `User` (never `Admin`) with a fresh `Metric`; a username collision gets a numeric suffix.
+- Accounts with `DeletedWhen` set are refused.
+- The callback currently answers 302 to `/`; token/session issuing replaces that placeholder.
+- Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect.
+
 ## Schema Conventions
 
 Configurations live in `backend/Data/Configurations/`, one per entity, applied by `AppDbContext` via `ApplyConfigurationsFromAssembly`. Every relationship is declared exactly once with a named shadow FK (`<Navigation>Id`); nothing relies on EF conventions.
