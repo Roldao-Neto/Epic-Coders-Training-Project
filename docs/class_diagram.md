@@ -16,7 +16,6 @@ classDiagram
         -creation_date: Date
         -last_login: Date
 
-        -is_deleted: Boolean
         -deleted_when: Date
 
         %% methods
@@ -51,9 +50,9 @@ classDiagram
 
     class Team{
         %% attributes
+        -name: String
+        
         -creation_date: Date
-      
-        -is_deleted: Boolean
         -deleted_when: Date
 
         %% methods
@@ -63,7 +62,6 @@ classDiagram
         %% attributes
         -name: String
 
-        -is_deleted: Boolean
         -deleted_when: Date
 
         %% methods
@@ -72,10 +70,10 @@ classDiagram
     class Question{
       %% attributes
       -title: String
+      -is_external: Boolean
       -question_path: String
-      -solution_zip_path: String
+      -solution_path: String
 
-      -is_deleted: Boolean
       -deleted_when: Date
 
       %% methods
@@ -84,9 +82,9 @@ classDiagram
     class Video{
       %% attributes
       -url: String
+      -title: String
       -duration: <int, int>
 
-      -is_deleted: Boolean
       -deleted_when: Date
       
       %% methods
@@ -97,7 +95,6 @@ classDiagram
       -title: String
       -is_open_access: Boolean
 
-      -is_deleted: Boolean
       -deleted_when: Date
 
       %% methods
@@ -107,8 +104,7 @@ classDiagram
       %% attributes
       -text: String
       -date: Date
-      
-      -is_deleted: Boolean
+
       -deleted_when: Date
 
       %% methods
@@ -119,28 +115,32 @@ classDiagram
     Account <|-- User
     Account <|-- Admin
 
-    Metric "1" --* "1" User : metric
-    Metric "1" --* "1" Team : metric
-    Metric "1" --* "1" Question : metric
+    Metric "1" --* "1" User : metrics
+    Metric "1" --* "1" Team : metrics
+    Metric "1" --* "1" Question : metrics
 
     Team "*" --> "1" User : creator
     Team "*" --> "1" User : manager
-    Team "0..1" <--> "3" User : members
+    Team "0..1" <--> "1..3" User : members
 
     Study_group "*" --> "1" User : creator
     Study_group "*" --> "1" User : manager
     Study_group "*" <--> "*" User : members
 
-    User "*" --> "*" Question : likes
-    User "*" --> "*" Question : dislikes
+    User "*" <--> "*" Question : likes
+    User "*" <--> "*" Question : dislikes
+    User "1" --> "*" Question : solved
+    User "1" --> "*" Question : tried
 
-    Roadmap "0..1" --> "*" Roadmap : roadmaps
+    Roadmap "0..1" <--> "*" Roadmap : roadmaps
     Roadmap "1" --> "*" Video : videos
 
     Video "0..1" --> "*" Question : questions
+    Question "1" --> "0..1" Video : video_solution
+    
     Video "1" --> "*" Comment : comments
-    User "*" --> "*" Video : likes
-    User "*" --> "*" Video : dislikes
+    User "*" <--> "*" Video : likes
+    User "*" <--> "*" Video : dislikes
 
     Comment "0..1" --> "*" Comment : comments
     Comment "1" --> "1" User : author
