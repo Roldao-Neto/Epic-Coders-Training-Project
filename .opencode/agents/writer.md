@@ -1,7 +1,7 @@
 ---
 description: Implements one plan step, or fixes reviewer findings
 mode: all
-model: opencode/deepseek-v4.1-flash-free
+model: deepseek/deepseek-flash
 permissions:
   - action: shell
     resource: "git *"

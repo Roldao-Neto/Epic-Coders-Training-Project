@@ -9,7 +9,7 @@ CURRENT_PLAN=docs/plans/current.md
 ARCHIVE_DIR=docs/plans/archive
 
 PLANNER_MODEL=${PLANNER_MODEL:-zai/glm-5.3}
-WRITER_MODEL=${WRITER_MODEL:-opencode/deepseek-v4.1-flash-free}
+WRITER_MODEL=${WRITER_MODEL:-deepseek/deepseek-flash}
 REVIEWER_MODEL=${REVIEWER_MODEL:-zai/glm-5.3}
 
 MAX_CYCLES=${MAX_CYCLES:-10}
@@ -17,11 +17,21 @@ MAX_FIX_ROUNDS=${MAX_FIX_ROUNDS:-3}
 
 log() { print -u2 -- "[dev-loop] $*" }
 
+# Runs one agent, captures its text reply on stdout, and streams one
+# progress line per tool call to stderr so the loop is observable live.
 agent_text() { # agent model title prompt -> assistant text
   local agent=$1 model=$2 title=$3 prompt=$4
-  opencode run --agent "$agent" --model "$model" --auto \
+  opencode run --agent "$agent" --model "$model" --auto --format json \
     --title "$title" "$prompt" |
-    jq -r 'select(.type == "text") | .part.text'
+    jq -r 'def tool_arg:
+      (.part.state.input // {}) as $in |
+      (if ($in | type) == "object"
+       then ($in.path // $in.command // $in.pattern // $in.query // "")
+       else ($in | tostring) end) |
+      if length > 100 then .[0:97] + "..." else . end;
+      if .type == "text" then .part.text
+      elif .type == "tool_use" then ("  → \(.part.tool) \(tool_arg)" | stderr | empty)
+      else empty end'
 }
 
 unchecked_count() {
@@ -51,7 +61,10 @@ while ((cycle < MAX_CYCLES)); do
 
     log "planner: planning next roadmap item"
     planner_reply=$(agent_text planner "$PLANNER_MODEL" "dev-loop: plan" \
-      "Plan the next roadmap item into $CURRENT_PLAN.") || exit 1
+      "Plan the next roadmap item into $CURRENT_PLAN.") || {
+      log "planner run failed"
+      exit 1
+    }
     print -- "$planner_reply"
 
     if print -r -- "$planner_reply" | grep -q 'PLAN: DONE'; then
@@ -72,7 +85,10 @@ while ((cycle < MAX_CYCLES)); do
 
   log "cycle $cycle: writer"
   writer_reply=$(agent_text writer "$WRITER_MODEL" "dev-loop: write #$cycle" \
-    "Implement the first unchecked step of $CURRENT_PLAN.") || exit 1
+    "Implement the first unchecked step of $CURRENT_PLAN.") || {
+    log "writer run failed"
+    exit 1
+  }
   print -- "$writer_reply"
 
   if print -r -- "$writer_reply" | grep -q '^BLOCKED:'; then
@@ -83,7 +99,10 @@ while ((cycle < MAX_CYCLES)); do
   while true; do
     log "cycle $cycle: reviewer"
     review=$(agent_text reviewer "$REVIEWER_MODEL" "dev-loop: review #$cycle" \
-      "Review the latest completed step of $CURRENT_PLAN.") || exit 1
+      "Review the latest completed step of $CURRENT_PLAN.") || {
+      log "reviewer run failed"
+      exit 1
+    }
     print -- "$review"
 
     if print -r -- "$review" | grep -q 'VERDICT: NEEDS_HUMAN'; then
@@ -100,7 +119,10 @@ while ((cycle < MAX_CYCLES)); do
       writer_reply=$(agent_text writer "$WRITER_MODEL" "dev-loop: fix #$cycle" \
         "Fix the reviewer findings below. Do not start a new plan step.
 
-$review") || exit 1
+$review") || {
+        log "writer fix run failed"
+        exit 1
+      }
       print -- "$writer_reply"
       continue
     fi
@@ -113,4 +135,8 @@ $review") || exit 1
   done
 done
 
-log "reached MAX_CYCLES=$MAX_CYCLES, stopping"
+if [[ -f $CURRENT_PLAN ]] && (( $(unchecked_count) == 0 )); then
+  log "plan complete, re-run to continue with the next roadmap item"
+else
+  log "reached MAX_CYCLES=$MAX_CYCLES, stopping"
+fi
