@@ -21,13 +21,13 @@
 ## Authentication
 
 - `GET /api/auth/login` challenges the `GitHub` OAuth 2.0 scheme, registered by `AddGitHubAuthentication` (`backend/Extensions/AuthenticationExtensions.cs`).
+- `AddSessionAuthentication` registers the `Session` cookie scheme as the default; `SessionOptions` (`backend/Configuration/SessionOptions.cs`) fixes the cookie name `EpicCoders.Session`, sliding 7-day expiry and the `HttpOnly` / `SameSite=Lax` defaults. `Program.cs` calls it after `AddGitHubAuthentication`.
 - `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
-- The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account and maps the claims: `NameIdentifier` = GitHub id, `Name` = login, `Email` = resolved email, `urn:github:name` = profile name.
+- The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/`.
 - `GitHubUserClient` (`backend/Services/GitHubUserClient.cs`) reads `/user` and falls back to the primary verified `/user/emails` entry.
 - Accounts are matched by `Email`: an existing account only gets `LastLogin` refreshed; a new one is created as `User` (never `Admin`) with a fresh `Metric`; a username collision gets a numeric suffix.
 - Accounts with `DeletedWhen` set are refused.
-- The callback currently answers 302 to `/`; token/session issuing replaces that placeholder.
-- Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect.
+- Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect and `auth/callback.md` covers the session cookie.
 
 ## Schema Conventions
 

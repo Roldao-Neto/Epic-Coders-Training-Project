@@ -4,6 +4,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OAuth;
 
+using SessionOptions = backend.Configuration.SessionOptions;
+
 namespace backend.Services;
 
 public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth) : OAuthEvents
@@ -11,22 +13,27 @@ public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth) : OAut
     public override async Task CreatingTicket(OAuthCreatingTicketContext context)
     {
         var user = await client.GetUserAsync(context.AccessToken!, context.HttpContext.RequestAborted);
-        await auth.ProvisionAccountAsync(user.Username, user.Email, context.HttpContext.RequestAborted);
+        var account = await auth.ProvisionAccountAsync(user.Username, user.Email, context.HttpContext.RequestAborted);
 
         var identity = context.Identity!;
-        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture)));
-        identity.AddClaim(new Claim(ClaimTypes.Name, user.Username));
-        identity.AddClaim(new Claim(ClaimTypes.Email, user.Email));
+        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, account.Id.ToString(CultureInfo.InvariantCulture)));
+        identity.AddClaim(new Claim(ClaimTypes.Name, account.Username));
+        identity.AddClaim(new Claim(ClaimTypes.Email, account.Email));
+        identity.AddClaim(new Claim("urn:github:id", user.Id.ToString(CultureInfo.InvariantCulture)));
 
         if (user.Name is not null)
             identity.AddClaim(new Claim("urn:github:name", user.Name));
     }
 
-    public override Task TicketReceived(TicketReceivedContext context)
+    public override async Task TicketReceived(TicketReceivedContext context)
     {
+        await context.HttpContext.SignInAsync(SessionOptions.Scheme, context.Principal!, new AuthenticationProperties
+        {
+            IsPersistent = true
+        });
+
         context.Response.Redirect("/");
         context.HandleResponse();
-        return Task.CompletedTask;
     }
 
     public override Task RemoteFailure(RemoteFailureContext context)

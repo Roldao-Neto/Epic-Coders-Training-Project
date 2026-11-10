@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddGitHubAuthentication(builder.Configuration);
+builder.Services.AddSessionAuthentication();
 
 var app = builder.Build();
 

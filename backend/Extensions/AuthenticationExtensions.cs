@@ -1,6 +1,8 @@
 using backend.Configuration;
 using backend.Services;
 
+using SessionOptions = backend.Configuration.SessionOptions;
+
 namespace backend.Extensions;
 
 public static class AuthenticationExtensions
@@ -34,6 +36,19 @@ public static class AuthenticationExtensions
                 options.Scope.Add("read:user");
                 options.Scope.Add("user:email");
                 options.EventsType = typeof(GitHubOAuthEvents);
+            });
+
+        return services;
+    }
+
+    public static IServiceCollection AddSessionAuthentication(this IServiceCollection services)
+    {
+        services.AddAuthentication(SessionOptions.Scheme)
+            .AddCookie(SessionOptions.Scheme, options =>
+            {
+                options.Cookie.Name = SessionOptions.CookieName;
+                options.ExpireTimeSpan = SessionOptions.SlidingExpiration;
+                options.SlidingExpiration = true;
             });
 
         return services;
