@@ -1,0 +1,29 @@
+meta {
+  name: health
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{host}}/health
+  body: none
+  auth: none
+}
+
+docs {
+  Anonymous database health check: 200 Healthy, 503 when the database is unreachable.
+}
+
+tests {
+  test("answers 200 Healthy", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.equal("Healthy");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}

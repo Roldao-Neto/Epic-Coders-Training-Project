@@ -15,9 +15,11 @@
 
 ## Configuration
 
-- `GitHub:ClientId` and `GitHub:ClientSecret` are never committed. Locally set them with `dotnet user-secrets set "GitHub:ClientId" <value>` (same for `ClientSecret`); deployments use the `GitHub__ClientId` / `GitHub__ClientSecret` environment variables.
+- `GitHub:ClientId` and `GitHub:ClientSecret` are never committed. Locally set them with `dotnet user-secrets set "GitHub:ClientId" <value>` (same for `ClientSecret`); deployments use the `GitHub__ClientId` / `GitHub__ClientSecret` environment variables; the container reads `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` from `.env`.
 - `GitHub:CallbackPath` is `/api/auth/callback` and must match the callback URL registered in the GitHub OAuth app.
 - `QuestionLimits:TitleMaxLength` (default `200`) and `QuestionLimits:PathMaxLength` (default `2048`) are placeholders pending the BOCA values; env vars `QuestionLimits__TitleMaxLength` / `QuestionLimits__PathMaxLength` (`.env`: `QUESTION_TITLE_MAX_LENGTH` / `QUESTION_PATH_MAX_LENGTH`, passed by `compose.yaml`).
+- `Database:MigrateOnStartup` (default `false`) applies pending migrations at startup; `compose.yaml` sets it `true`.
+- `ConnectionStrings:Default`: `appsettings.Development.json` targets `localhost` for `dotnet run`; the container gets `ConnectionStrings__Default` pointing at `postgres_db` from `compose.yaml`.
 
 ## Authentication
 
@@ -26,7 +28,7 @@
 - `GET /api/auth/me` returns the session claims as `MeResponse` (`id`, `username`, `email`, `role`, `githubName`); no database access.
 - `POST /api/auth/logout` signs out of `Session` and answers `204`, deleting the `SessionTickets` row and expiring the cookie; a replayed cookie answers `401`.
 - `AddAuthorizationPolicies` (`backend/Extensions/AuthorizationExtensions.cs`) registers the `Admin` policy (`RequireRole(Roles.Admin)`); "Admin" is the `AuthorizationExtensions.AdminPolicy` constant. `Program.cs` calls it after `AddSessionAuthentication`.
-- Every endpoint requires a session by default (fallback policy `RequireAuthenticatedUser`); only `GET /api/auth/login`, `GET /api/roadmaps`, `GET /api/roadmaps/{id}`, `/openapi/v1.json` and `/swagger` are anonymous (`[AllowAnonymous]` or middleware), and a new anonymous endpoint must opt out the same way. Admin-only endpoints use `[Authorize(Policy = AuthorizationExtensions.AdminPolicy)]`.
+- Every endpoint requires a session by default (fallback policy `RequireAuthenticatedUser`); only `GET /api/auth/login`, `GET /api/roadmaps`, `GET /api/roadmaps/{id}`, `/health`, `/openapi/v1.json` and `/swagger` are anonymous (`[AllowAnonymous]` or middleware), and a new anonymous endpoint must opt out the same way. Admin-only endpoints use `[Authorize(Policy = AuthorizationExtensions.AdminPolicy)]`.
 - On every authenticated request `SessionValidator` (`backend/Services/SessionValidator.cs`) checks the account still exists and has no `DeletedWhen`; otherwise the session is rejected (`401`) and its `SessionTickets` row deleted.
 - `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
 - The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `Role` = `user` or `admin` per the account type (`backend/Authorization/Roles.cs`), `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/api/auth/me`; a remote failure answers `502` with the error message.
@@ -51,6 +53,14 @@ Bodiless error statuses (`401`, `403`, unknown route `404`, `405`) get a `Proble
 ## API Documentation
 
 `AddApiDocumentation` / `UseApiDocumentation` (`backend/Extensions/ApiDocumentationExtensions.cs`) serve the document at `/openapi/v1.json` (`Microsoft.AspNetCore.OpenApi`) and the UI at `/swagger` (`Swashbuckle.AspNetCore.SwaggerUI`). Development only and anonymous; `UseApiDocumentation` runs before `UseAuthentication` because the fallback policy would answer `401` to `/swagger` otherwise. Outside Development the paths answer `404` with a session and `401` without one. "Try it out" uses the browser's `EpicCoders.Session` cookie after logging in at `/api/auth/login` in the same browser.
+
+## Docker
+
+- `backend/Dockerfile` builds on `sdk:10.0.403` and runs on `aspnet:10.0.14` as the non-root `app` user; port `8080` is published on `${BACKEND_PORT:-5254}`.
+- `ASPNETCORE_ENVIRONMENT` comes from `.env`, default `Development`.
+- Migrations are applied on startup.
+- The `backend_keys` volume keeps the data-protection keys so sessions survive container recreation.
+- `GET /health` checks the database.
 
 ## Teams
 

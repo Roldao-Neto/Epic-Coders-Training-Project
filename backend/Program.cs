@@ -14,6 +14,7 @@ builder.Services.AddApiDocumentation();
 builder.Services.AddErrorHandling();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddDatabaseHealthCheck();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<StudyGroupService>();
@@ -30,11 +31,14 @@ builder.Services.AddAuthorizationPolicies();
 
 var app = builder.Build();
 
+app.MigrateDatabaseIfConfigured();
+
 app.UseErrorHandling();
 app.UseHttpsRedirection();
 app.UseApiDocumentation();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapDatabaseHealthCheck();
 app.MapControllers();
 
 app.Run();

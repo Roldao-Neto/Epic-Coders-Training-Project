@@ -30,7 +30,8 @@ System admin priviledges have not been decided just yet. The goal is to be the s
 Ensure `.env` is correctly set and run:
 
 ```bash
-docker compose up -d postgres_db     # database only, the backend image has no Dockerfile yet
+docker compose up -d --build         # postgres_db + backend on http://localhost:5254, migrations applied on startup
+docker compose up -d postgres_db     # local dotnet run path: database only
 docker compose ps                    # wait for postgres_db: healthy
 
 cd backend

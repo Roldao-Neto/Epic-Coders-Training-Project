@@ -79,7 +79,7 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 
 - [x] Global error-handling middleware
 - [x] OpenAPI/Swagger UI
-- [ ] Dockerize backend (`ConnectionStrings__Default` override, compose service)
+- [x] Dockerize backend (`ConnectionStrings__Default` override, compose service)
 - [ ] Dev seed data
 - [ ] Full suite green (guidelines: `docs/test_guidelines.md`)
 

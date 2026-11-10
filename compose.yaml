@@ -19,7 +19,18 @@ services:
 
   backend:
     build: ./backend
+    container_name: backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-5254}:8080"
+    volumes:
+      - backend_keys:/home/app/.aspnet/DataProtection-Keys
     environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__Default: Host=postgres_db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: "true"
+      GitHub__ClientId: ${GITHUB_CLIENT_ID}
+      GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
       QuestionLimits__TitleMaxLength: ${QUESTION_TITLE_MAX_LENGTH:-200}
       QuestionLimits__PathMaxLength: ${QUESTION_PATH_MAX_LENGTH:-2048}
     depends_on:
@@ -31,3 +42,4 @@ services:
 
 volumes:
   pgdata:
+  backend_keys:
