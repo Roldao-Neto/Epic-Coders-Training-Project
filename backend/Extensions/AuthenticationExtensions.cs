@@ -1,6 +1,7 @@
 using backend.Configuration;
 using backend.Services;
 
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 
@@ -47,6 +48,7 @@ public static class AuthenticationExtensions
     public static IServiceCollection AddSessionAuthentication(this IServiceCollection services)
     {
         services.AddSingleton<SessionTicketStore>();
+        services.AddScoped<SessionValidator>();
 
         services.AddAuthentication(SessionOptions.Scheme)
             .AddCookie(SessionOptions.Scheme, options =>
@@ -57,6 +59,7 @@ public static class AuthenticationExtensions
 
                 options.Events = new CookieAuthenticationEvents
                 {
+                    OnValidatePrincipal = RejectInactiveAccountAsync,
                     OnRedirectToLogin = context =>
                     {
                         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -74,5 +77,15 @@ public static class AuthenticationExtensions
             .Configure<SessionTicketStore>((options, store) => options.SessionStore = store);
 
         return services;
+    }
+
+    private static async Task RejectInactiveAccountAsync(CookieValidatePrincipalContext context)
+    {
+        var validator = context.HttpContext.RequestServices.GetRequiredService<SessionValidator>();
+        if (await validator.IsAccountActiveAsync(context.Principal!, context.HttpContext.RequestAborted))
+            return;
+
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(SessionOptions.Scheme);
     }
 }

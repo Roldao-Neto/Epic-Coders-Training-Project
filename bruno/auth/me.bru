@@ -11,17 +11,25 @@ get {
 }
 
 headers {
-  : EpicCoders.Session=
+  Cookie: EpicCoders.Session={{sessionCookie}}
 }
 
 tests {
-  test("answers 401 without a session cookie", function () {
-    expect(res.getStatus()).to.equal(401);
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
   });
 
   test("does not redirect to a login page", function () {
     expect(res.getHeader("Location")).to.be.undefined;
   });
+
+  if (hasSession) {
+    test("returns the session claims", function () {
+      expect(res.getBody()).to.include.keys("id", "username", "email", "role", "githubName");
+    });
+  }
 }
 
 settings {
@@ -34,8 +42,6 @@ settings {
 docs {
   Returns the session claims: id, username, email, role and githubName.
 
-  Without a session cookie the endpoint answers 401 (no redirect to a login page).
-  To observe the 200: complete the manual callback round-trip (see callback.md), copy the
-  EpicCoders.Session cookie value from the browser devtools, and add the header
-  Cookie: EpicCoders.Session=<value> to this request.
+  Without the secret env var sessionCookie it answers 401 (no redirect).
+  With it (see callback.md) it answers 200.
 }

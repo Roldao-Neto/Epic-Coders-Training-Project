@@ -13,15 +13,15 @@ Implementation order for the MVP defined in `AGENTS.md`. Domain model: `docs/cla
 - [x] Entity configurations (`backend/Data/Configurations/`): TPH for `Account`, unique indexes (`Username`, `Email`), string lengths, FKs with `Restrict` delete, N:N join tables
 - [x] `InitialCreate` migration, applied on the container, tables verified
 
-## 2. Authentication & Authorization (current)
+## 2. Authentication & Authorization
 
 - [x] GitHub OAuth: login + callback
 - [x] Token/session issuing
 - [x] Roles: user, admin
 - [x] Endpoints: login, callback, me, logout
-- [ ] Protected routes + Bruno collection + tests
+- [x] Protected routes + Bruno collection + tests
 
-## 3. Backend Feature Slices
+## 3. Backend Feature Slices (current)
 
 Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments → Profiles & Metrics.
 

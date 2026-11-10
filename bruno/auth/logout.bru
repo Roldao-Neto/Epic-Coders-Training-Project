@@ -11,12 +11,14 @@ post {
 }
 
 headers {
-  Cookie: EpicCoders.Session=
+  Cookie: EpicCoders.Session={{sessionCookie}}
 }
 
 tests {
-  test("answers 401 without a session cookie", function () {
-    expect(res.getStatus()).to.equal(401);
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 204 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 204 : 401);
   });
 
   test("does not redirect to a login page", function () {
@@ -34,11 +36,7 @@ settings {
 docs {
   Signs the session out and expires the EpicCoders.Session cookie.
 
-  Without a session cookie the endpoint answers 401 (no redirect to a login page).
-  To observe the 204: complete the manual callback round-trip (see callback.md), copy the
-  EpicCoders.Session cookie value from the browser devtools, and add the header
-  Cookie: EpicCoders.Session=<value> to this request. Send the header unsaved and delete
-  it afterwards: it is a live session credential and must not be saved or committed.
-  Logout deletes the server-side session ticket, so a following me answers 401 even when
-  the same raw cookie value is re-sent.
+  Without the secret env var sessionCookie it answers 401 (no redirect).
+  With it (see callback.md) it answers 204 and revokes the server-side ticket:
+  re-running me or logout with the same value answers 401, so clear sessionCookie afterwards.
 }

@@ -16,10 +16,10 @@ namespace backend.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet("login")]
     public IActionResult Login() => Challenge(GitHubOptions.Scheme);
 
-    [Authorize]
     [HttpGet("me")]
     public ActionResult<MeResponse> Me() => new MeResponse(
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!, CultureInfo.InvariantCulture),
@@ -28,7 +28,6 @@ public class AuthController : ControllerBase
         User.FindFirstValue(ClaimTypes.Role)!,
         User.FindFirstValue("urn:github:name"));
 
-    [Authorize]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {

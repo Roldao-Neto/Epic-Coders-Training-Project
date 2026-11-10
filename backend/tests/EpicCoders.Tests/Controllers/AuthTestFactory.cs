@@ -20,7 +20,7 @@ namespace EpicCoders.Tests.Controllers;
 
 internal static class AuthTestFactory
 {
-    public static WebApplicationFactory<Program> Create()
+    public static WebApplicationFactory<Program> Create(Action<IServiceCollection>? configureServices = null)
     {
         var githubUser = new FakeHandler
         {
@@ -53,6 +53,8 @@ internal static class AuthTestFactory
 
                     services.PostConfigure<OAuthOptions>(GitHubOptions.Scheme, options =>
                         options.Backchannel = new HttpClient(githubToken));
+
+                    configureServices?.Invoke(services);
                 });
             });
     }
