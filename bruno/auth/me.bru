@@ -1,0 +1,37 @@
+meta {
+  name: me
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/api/auth/me
+  body: none
+  auth: none
+}
+
+docs {
+  Returns the session claims: id, username, email, role and githubName.
+
+  Without a session cookie the endpoint answers 401 (no redirect to a login page).
+  To observe the 200: complete the manual callback round-trip (see callback.md), copy the
+  EpicCoders.Session cookie value from the browser devtools, and add the header
+  Cookie: EpicCoders.Session=<value> to this request.
+}
+
+tests {
+  test("answers 401 without a session cookie", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("does not redirect to a login page", function () {
+    expect(res.getHeader("Location")).to.be.undefined;
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}

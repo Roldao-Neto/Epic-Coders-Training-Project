@@ -21,7 +21,9 @@
 ## Authentication
 
 - `GET /api/auth/login` challenges the `GitHub` OAuth 2.0 scheme, registered by `AddGitHubAuthentication` (`backend/Extensions/AuthenticationExtensions.cs`).
-- `AddSessionAuthentication` registers the `Session` cookie scheme as the default; `SessionOptions` (`backend/Configuration/SessionOptions.cs`) fixes the cookie name `EpicCoders.Session`, sliding 7-day expiry and the `HttpOnly` / `SameSite=Lax` defaults. `Program.cs` calls it after `AddGitHubAuthentication`.
+- `AddSessionAuthentication` registers the `Session` cookie scheme as the default; `SessionOptions` (`backend/Configuration/SessionOptions.cs`) fixes the cookie name `EpicCoders.Session`, sliding 7-day expiry and the `HttpOnly` / `SameSite=Lax` defaults. Cookie events answer `401` for a missing or invalid session and `403` for an access-denied result instead of redirecting to a login page. `Program.cs` calls it after `AddGitHubAuthentication`.
+- `GET /api/auth/me` (`[Authorize]`) returns the session claims as `MeResponse` (`id`, `username`, `email`, `role`, `githubName`); no database access.
+- `POST /api/auth/logout` (`[Authorize]`) signs out of `Session` and answers `204`, expiring the cookie.
 - `AddAuthorizationPolicies` (`backend/Extensions/AuthorizationExtensions.cs`) registers the `Admin` policy (`RequireRole(Roles.Admin)`); "Admin" is the `AuthorizationExtensions.AdminPolicy` constant. `Program.cs` calls it after `AddSessionAuthentication`.
 - `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
 - The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `Role` = `user` or `admin` per the account type (`backend/Authorization/Roles.cs`), `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/`.
@@ -29,7 +31,7 @@
 - Accounts are matched by `Email`: an existing account only gets `LastLogin` refreshed; a new one is created as `User` (never `Admin`) with a fresh `Metric`; a username collision gets a numeric suffix.
 - Admin accounts exist only by manually updating `Accounts.AccountType` to `admin` in the database for the MVP; no endpoint or flow grants the role. The role lives in the 7-day session cookie, so a change takes effect at the next login.
 - Accounts with `DeletedWhen` set are refused.
-- Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect and `auth/callback.md` covers the session cookie.
+- Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect, `auth/callback.md` covers the session cookie, and `auth/me` / `auth/logout` assert the anonymous `401` without a redirect.
 
 ## Schema Conventions
 

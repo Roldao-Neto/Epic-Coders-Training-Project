@@ -1,0 +1,38 @@
+meta {
+  name: logout
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{host}}/api/auth/logout
+  body: none
+  auth: none
+}
+
+docs {
+  Signs the session out and expires the EpicCoders.Session cookie.
+
+  Without a session cookie the endpoint answers 401 (no redirect to a login page).
+  To observe the 204: complete the manual callback round-trip (see callback.md), copy the
+  EpicCoders.Session cookie value from the browser devtools, and add the header
+  Cookie: EpicCoders.Session=<value> to this request. A following me request with the same
+  cookie returns 401.
+}
+
+tests {
+  test("answers 401 without a session cookie", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("does not redirect to a login page", function () {
+    expect(res.getHeader("Location")).to.be.undefined;
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}

@@ -1,6 +1,9 @@
 using backend.Configuration;
 using backend.Services;
 
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+
 using SessionOptions = backend.Configuration.SessionOptions;
 
 namespace backend.Extensions;
@@ -49,6 +52,20 @@ public static class AuthenticationExtensions
                 options.Cookie.Name = SessionOptions.CookieName;
                 options.ExpireTimeSpan = SessionOptions.SlidingExpiration;
                 options.SlidingExpiration = true;
+
+                options.Events = new CookieAuthenticationEvents
+                {
+                    OnRedirectToLogin = context =>
+                    {
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        return Task.CompletedTask;
+                    },
+                    OnRedirectToAccessDenied = context =>
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        return Task.CompletedTask;
+                    }
+                };
             });
 
         return services;

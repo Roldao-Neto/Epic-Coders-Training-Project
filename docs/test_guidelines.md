@@ -6,7 +6,7 @@
 
 ## xUnit
 
-`backend/tests/EpicCoders.Tests` covers `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `api/auth/login` challenge, and the `api/auth/callback` round-trip (account provisioning plus session cookie issuance), the last two through `WebApplicationFactory`. The callback round-trip also authenticates the issued session cookie and asserts the `Role` claim: `user` for a new account and `admin` for a pre-seeded `Admin`. No database or GitHub credentials are needed.
+`backend/tests/EpicCoders.Tests` covers `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), and the auth endpoints through `WebApplicationFactory`: the `api/auth/login` challenge, the `api/auth/callback` round-trip (account provisioning plus session cookie issuance), and `api/auth/me` / `api/auth/logout`. The callback round-trip also authenticates the issued session cookie and asserts the `Role` claim: `user` for a new account and `admin` for a pre-seeded `Admin`. The session tests check `me` returns the account claims (`user` and `admin`), answers `401` (not `302`) without a cookie, and that `logout` answers `204`, expires `EpicCoders.Session` and makes the following `me` return `401`. `AuthTestFactory` holds the shared fake-GitHub setup and `CompleteLoginAsync` round-trip. No database or GitHub credentials are needed.
 
 ```bash
 cd backend
@@ -23,4 +23,4 @@ cd bruno
 bru run auth --env Local
 ```
 
-`auth/login` asserts the challenge redirect to `github.com/login/oauth/authorize`. The callback round-trip needs real credentials and a browser: see `bruno/auth/callback.md`.
+`auth/login` asserts the challenge redirect to `github.com/login/oauth/authorize`; `auth/me` and `auth/logout` assert the anonymous `401` and no redirect. The callback round-trip (and the authenticated `200` / `204` of `me` / `logout`) needs real credentials and a browser: see `bruno/auth/callback.md`.
