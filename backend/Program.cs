@@ -14,6 +14,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddGitHubAuthentication(builder.Configuration);
 builder.Services.AddSessionAuthentication();
+builder.Services.AddAuthorizationPolicies();
 
 var app = builder.Build();
 

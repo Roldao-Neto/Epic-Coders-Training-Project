@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Security.Claims;
 
+using backend.Authorization;
+using backend.Models;
+
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OAuth;
 
@@ -19,6 +22,7 @@ public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth) : OAut
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, account.Id.ToString(CultureInfo.InvariantCulture)));
         identity.AddClaim(new Claim(ClaimTypes.Name, account.Username));
         identity.AddClaim(new Claim(ClaimTypes.Email, account.Email));
+        identity.AddClaim(new Claim(ClaimTypes.Role, account is Admin ? Roles.Admin : Roles.User));
         identity.AddClaim(new Claim("urn:github:id", user.Id.ToString(CultureInfo.InvariantCulture)));
 
         if (user.Name is not null)

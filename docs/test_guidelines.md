@@ -6,7 +6,7 @@
 
 ## xUnit
 
-`backend/tests/EpicCoders.Tests` covers `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `api/auth/login` challenge, and the `api/auth/callback` round-trip (account provisioning plus session cookie issuance), the last two through `WebApplicationFactory`. No database or GitHub credentials are needed.
+`backend/tests/EpicCoders.Tests` covers `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `api/auth/login` challenge, and the `api/auth/callback` round-trip (account provisioning plus session cookie issuance), the last two through `WebApplicationFactory`. The callback round-trip also authenticates the issued session cookie and asserts the `Role` claim: `user` for a new account and `admin` for a pre-seeded `Admin`. No database or GitHub credentials are needed.
 
 ```bash
 cd backend

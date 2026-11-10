@@ -17,7 +17,7 @@ Implementation order for the MVP defined in `AGENTS.md`. Domain model: `docs/cla
 
 - [x] GitHub OAuth: login + callback
 - [x] Token/session issuing
-- [ ] Roles: user, admin
+- [x] Roles: user, admin
 - [ ] Endpoints: login, callback, me, logout
 - [ ] Protected routes + Bruno collection + tests
 
