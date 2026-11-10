@@ -25,6 +25,12 @@ tests {
     expect(res.getHeader("Location")).to.be.undefined;
   });
 
+  if (!hasSession) {
+    test("returns a problem body", function () {
+      expect(res.getBody().status).to.equal(401);
+    });
+  }
+
   if (hasSession) {
     test("returns the session claims", function () {
       expect(res.getBody()).to.include.keys("id", "username", "email", "role", "githubName");
@@ -42,6 +48,6 @@ settings {
 docs {
   Returns the session claims: id, username, email, role and githubName.
 
-  Without the secret env var sessionCookie it answers 401 (no redirect).
+  Without the secret env var sessionCookie it answers 401 (no redirect) with a `ProblemDetails` body; all error responses are `ProblemDetails`.
   With it (see callback.md) it answers 200.
 }

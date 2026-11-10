@@ -38,7 +38,15 @@
 
 ## Errors
 
-Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; `DomainExceptionFilter` (`backend/Controllers/`) answers them as `ProblemDetails`: `InvalidInputException` → `400`, `ForbiddenException` → `403`, `NotFoundException` → `404`, `ConflictException` → `409`. Services may accept request DTOs and return response DTOs (`TeamService` uses primitives and entities; both are accepted). Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs. Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
+Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`. `AddErrorHandling` / `UseErrorHandling` (`backend/Extensions/ErrorHandlingExtensions.cs`, `UseErrorHandling` first in the pipeline) register the handlers in `backend/Middleware/`, evaluated in this order:
+
+| Handler | Answers |
+| --- | --- |
+| `DomainExceptionHandler` | `InvalidInputException` `400`, `ForbiddenException` `403`, `NotFoundException` `404`, `ConflictException` `409`, with the exception message as `detail` |
+| `DatabaseConflictExceptionHandler` | `409` for Postgres unique violations and `DbUpdateConcurrencyException`; logged as warning |
+| `UnhandledExceptionHandler` | `500` with a generic `detail`; the exception is only logged |
+
+Bodiless error statuses (`401`, `403`, unknown route `404`, `405`) get a `ProblemDetails` body via `UseStatusCodePages`. Every error body is `application/problem+json` with `traceId`. Services may accept request DTOs and return response DTOs (`TeamService` uses primitives and entities; both are accepted). Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs. Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
 
 ## Teams
 
@@ -192,7 +200,7 @@ Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; 
 
 ## Concurrency
 
-- Known limit (phase 4): simultaneous attempts can lose a metric increment, and simultaneous likes or study-group joins can hit a duplicate join-table key (`500`).
+- Known limit (phase 4): simultaneous attempts can lose a metric increment, and simultaneous likes or study-group joins that hit a duplicate join-table key answer `409` (retry); the team member-cap race remains.
 
 ## Schema Conventions
 

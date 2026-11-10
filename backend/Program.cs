@@ -9,7 +9,8 @@ AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultSch
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers(options => options.Filters.Add<DomainExceptionFilter>());
+builder.Services.AddControllers();
+builder.Services.AddErrorHandling();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<AuthService>();
@@ -28,6 +29,7 @@ builder.Services.AddAuthorizationPolicies();
 
 var app = builder.Build();
 
+app.UseErrorHandling();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();

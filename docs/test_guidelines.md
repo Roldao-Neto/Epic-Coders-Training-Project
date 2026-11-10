@@ -10,6 +10,7 @@ Tests live in `backend/tests/EpicCoders.Tests`; no database or GitHub credential
 
 - Auth: `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `login` challenge, the `callback` round-trip (provisioning, session cookie, `Role` claim `user` / `admin`, `502` on failure), `me` / `logout` (`401` without cookie, `204` and revoked session even on cookie replay).
 - Protected routes: a test-only `ProbeController` checks the fallback policy, the `Admin` policy (`401` / `403` / `200`) and that a session of a deactivated account answers `401`.
+- Errors (`ErrorHandlingTests`): domain exception mapping, generic `500` without the exception message, database conflict `409`, problem bodies on `401` / `403` / unknown route.
 - Teams (`TeamServiceTests`, `TeamsEndpointsTests`): creator = manager = first member, one team per user, admin refused, manager-only rename / disband / transfer, 3-member cap, leave, soft disband, metrics view.
 - Study groups (`StudyGroupServiceTests`, `StudyGroupsEndpointsTests`): same rules as teams without a group limit; members kept after disband.
 - Questions (`QuestionServiceTests`, `QuestionsEndpointsTests`): like / dislike toggle, attempts updating user / question / team metrics, solved / tried transitions, trimming, blank title, external / internal question and solution path rules, soft delete, author / admin ownership, configurable limits, `kind` / `authorId` list filters.
