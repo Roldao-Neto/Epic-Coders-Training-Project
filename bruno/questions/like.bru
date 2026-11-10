@@ -1,0 +1,45 @@
+meta {
+  name: like
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{host}}/api/questions/{{questionId}}/like
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("questionId"));
+
+  test("answers 200 with a session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasId) {
+    test("returns the reaction state of the caller", function () {
+      const reaction = res.getBody();
+      expect(reaction).to.have.property("likes");
+      expect(reaction).to.have.property("dislikes");
+      expect(reaction.liked).to.equal(true);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  User sessions only (403 for an admin). Toggles: sending it again removes the like.
+  Choosing like removes the opposite reaction.
+}

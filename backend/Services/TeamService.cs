@@ -38,6 +38,14 @@ public class TeamService(AppDbContext db)
         await ActiveTeams().SingleOrDefaultAsync(team => team.Id == teamId, cancellationToken)
         ?? throw new NotFoundException("Team not found.");
 
+    public async Task<Metric> GetMetricsAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var team = await ActiveTeams().Include(team => team.Metrics)
+            .SingleOrDefaultAsync(team => team.Id == teamId, cancellationToken)
+            ?? throw new NotFoundException("Team not found.");
+        return team.Metrics;
+    }
+
     public async Task<Team> RenameAsync(int callerId, int teamId, string name, CancellationToken cancellationToken = default)
     {
         var validName = ValidateName(name);

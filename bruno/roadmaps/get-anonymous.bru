@@ -1,0 +1,36 @@
+meta {
+  name: get-anonymous
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{host}}/api/roadmaps/{{roadmapId}}
+  body: none
+  auth: none
+}
+
+tests {
+  const created = Boolean(bru.getVar("roadmapId"));
+
+  test("answers 200 anonymously on the open roadmap, 401 when create was skipped", function () {
+    expect(res.getStatus()).to.equal(created ? 200 : 401);
+  });
+
+  if (created) {
+    test("returns an open roadmap", function () {
+      expect(res.getBody().isOpenAccess).to.equal(true);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  No cookie header. The roadmap from `create` is open, so `200`; a closed roadmap answers `404` to anonymous callers; an unset `roadmapId` (`create` skipped) matches no route and answers `401`.
+}

@@ -1,0 +1,34 @@
+meta {
+  name: get
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/api/study-groups/{{studyGroupId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Returns the study group {{studyGroupId}}; 404 when it does not exist or was disbanded.
+}

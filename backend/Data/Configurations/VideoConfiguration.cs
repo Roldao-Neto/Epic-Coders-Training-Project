@@ -11,6 +11,11 @@ public class VideoConfiguration : IEntityTypeConfiguration<Video>
         builder.Property(video => video.Url).HasColumnType("text");
         builder.Property(video => video.Title).HasColumnType("text");
 
+        builder.HasOne(video => video.Author)
+            .WithMany()
+            .HasForeignKey("AuthorId")
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(video => video.Comments)
             .WithOne()
             .HasForeignKey("VideoId")

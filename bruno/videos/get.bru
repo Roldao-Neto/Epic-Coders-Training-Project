@@ -1,0 +1,36 @@
+meta {
+  name: get
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/api/videos/{{videoId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  test("answers 200 with the session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Any session may read an Approved video. Pending and Rejected videos are visible only to their author and admins; 404 for everyone else.
+  404 once the video is deleted.
+}

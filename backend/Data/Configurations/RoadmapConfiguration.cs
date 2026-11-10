@@ -16,7 +16,7 @@ public class RoadmapConfiguration : IEntityTypeConfiguration<Roadmap>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(roadmap => roadmap.Videos)
-            .WithOne()
+            .WithOne(video => video.Roadmap)
             .HasForeignKey("RoadmapId")
             .OnDelete(DeleteBehavior.Restrict);
     }

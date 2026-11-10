@@ -3,6 +3,7 @@ using System.Text;
 
 using backend.Configuration;
 using backend.Data;
+using backend.Models;
 using backend.Services;
 
 using Microsoft.AspNetCore.Authentication.OAuth;
@@ -77,6 +78,20 @@ internal static class AuthTestFactory
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
 
         return callback.Headers.GetValues("Set-Cookie");
+    }
+
+    public static async Task<HttpClient> CreateAdminClientAsync(WebApplicationFactory<Program> factory)
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Admins.Add(new Admin { Username = "octocat", Email = "octocat@example.com", CreationDate = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var client = CreateClient(factory);
+        await CompleteLoginAsync(client);
+        return client;
     }
 
     private sealed class FakeHandler : HttpMessageHandler

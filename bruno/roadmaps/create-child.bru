@@ -1,0 +1,54 @@
+meta {
+  name: create-child
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{host}}/api/roadmaps
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+body:json {
+  {
+    "title": "Knapsack",
+    "isOpenAccess": true,
+    "position": 1,
+    "parentId": {{roadmapId}}
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+  if (res.getStatus() === 201) {
+    bru.setVar("childRoadmapId", res.getBody().id);
+  }
+
+  test("answers 201 with the session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 201 : 401);
+  });
+
+  if (hasSession) {
+    test("returns the child with its parentId", function () {
+      expect(res.getBody().parentId).to.equal(Number(bru.getVar("roadmapId")));
+      expect(res.getBody().position).to.equal(1);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only. Creates a child of {{roadmapId}} and stores its id in the runtime var childRoadmapId.
+  `position` orders it among its siblings. 404 for an unknown or deleted parent.
+}

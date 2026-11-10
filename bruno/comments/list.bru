@@ -1,0 +1,42 @@
+meta {
+  name: list
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{host}}/api/videos/{{commentVideoId}}/comments
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasVideo = Boolean(bru.getEnvVar("commentVideoId"));
+
+  test("answers 200 with a session and video, 404 without a video, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasVideo ? 200 : 404);
+  });
+
+  if (hasSession && hasVideo) {
+    test("lists the created comment in the thread", function () {
+      const ids = res.getBody().map((comment) => comment.id);
+      expect(ids).to.include(bru.getVar("commentId"));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Any session; commentVideoId must be an approved video (or the caller's own), else 404. Top-level comments ordered by date, each with its replies.
+}

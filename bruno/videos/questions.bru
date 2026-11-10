@@ -1,0 +1,41 @@
+meta {
+  name: questions
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{host}}/api/videos/{{videoId}}/questions
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  test("answers 200 with the session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasId) {
+    test("returns an array of questions", function () {
+      expect(res.getBody()).to.be.an("array");
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Any session may read, subject to the video visibility rule (404 when hidden from the caller or deleted).
+  Active questions whose video solution is {{videoId}}; empty until a question is linked (questions/link-video).
+}

@@ -1,0 +1,46 @@
+meta {
+  name: rename
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{host}}/api/study-groups/{{studyGroupId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "name": "Epic Study Group Renamed"
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("returns the new name", function () {
+      expect(res.getBody().name).to.equal("Epic Study Group Renamed");
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Renames the study group {{studyGroupId}}; manager only (403 otherwise).
+}

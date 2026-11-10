@@ -1,0 +1,44 @@
+meta {
+  name: get
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{host}}/api/roadmaps/{{roadmapId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  const hasId = Boolean(bru.getVar("roadmapId"));
+
+  test("answers 200 on the open roadmap, 404 with a session or 401 without when create was skipped", function () {
+    expect(res.getStatus()).to.equal(hasId ? 200 : hasSession ? 404 : 401);
+  });
+
+  if (hasId && bru.getVar("childRoadmapId")) {
+    test("lists the child roadmap in children", function () {
+      const childIds = res.getBody().children.map((child) => child.id);
+      expect(childIds).to.include(Number(bru.getVar("childRoadmapId")));
+      res.getBody().children.forEach((child) => expect(child.position).to.be.a("number"));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Open roadmaps are readable with or without a session; `children` holds the active child roadmaps and `videos` the visible ones (pending/rejected only for their author and admins), both ordered by `position` then id. 404 once the roadmap is deleted.
+}

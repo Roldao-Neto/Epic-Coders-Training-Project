@@ -1,0 +1,41 @@
+meta {
+  name: approve
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{host}}/api/videos/{{videoId}}/approve
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  test("answers 200 with the session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasId) {
+    test("returns the approved video", function () {
+      expect(res.getBody().status).to.equal("Approved");
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only: 403 for a user session. Sets {{videoId}} to Approved, making it visible to everyone.
+  409 when the video is already Approved; 404 once deleted.
+}

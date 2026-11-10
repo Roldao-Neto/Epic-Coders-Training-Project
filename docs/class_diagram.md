@@ -23,7 +23,8 @@ classDiagram
 
     class User{
         %% attributes
-        
+        -video_banned_when: Date
+
         %% methods
     }
 
@@ -84,6 +85,8 @@ classDiagram
       -url: String
       -title: String
       -duration: <int, int>
+      -status: Pending | Approved | Rejected
+      -position: int
 
       -deleted_when: Date
       
@@ -94,6 +97,7 @@ classDiagram
       %% attributes
       -title: String
       -is_open_access: Boolean
+      -position: int
 
       -deleted_when: Date
 
@@ -143,6 +147,8 @@ classDiagram
     User "*" <--> "*" Video : dislikes
 
     Comment "0..1" --> "*" Comment : comments
-    Comment "1" --> "1" User : author
+    Comment "*" --> "1" Account : author
+    Question "*" --> "0..1" Account : author
+    Video "*" --> "0..1" Account : author
 
 ```

@@ -1,0 +1,51 @@
+meta {
+  name: attempt
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{host}}/api/questions/{{questionId}}/attempts
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "verdict": "WrongAnswer"
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("questionId"));
+
+  test("answers 200 with a session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasId) {
+    test("returns the solved/tried state of the caller", function () {
+      const attempt = res.getBody();
+      expect(attempt.tried).to.equal(true);
+      expect(attempt.solved).to.equal(false);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  User sessions only (403 for an admin). Verdicts: Accepted, WrongAnswer, TimeLimit, MemoryLimit,
+  RuntimeError, CompilationError, IdlenessLimitExceeded, SecurityViolation.
+  The tried assertion holds on a first non-accepted attempt; after an Accepted one the question stays solved.
+}

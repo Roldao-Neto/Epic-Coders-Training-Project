@@ -1,0 +1,34 @@
+meta {
+  name: delete-child
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{host}}/api/roadmaps/{{childRoadmapId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+
+  test("answers 204 with the session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 204 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only. Soft-deletes the child; it must go before the parent, which answers 409 while it has active children.
+}

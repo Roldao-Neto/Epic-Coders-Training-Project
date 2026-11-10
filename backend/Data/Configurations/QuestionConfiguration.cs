@@ -12,6 +12,11 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(question => question.QuestionPath).HasColumnType("text");
         builder.Property(question => question.SolutionPath).HasColumnType("text");
 
+        builder.HasOne(question => question.Author)
+            .WithMany()
+            .HasForeignKey("AuthorId")
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(question => question.VideoSolution)
             .WithMany(video => video.Questions)
             .HasForeignKey("VideoSolutionId")

@@ -1,0 +1,51 @@
+meta {
+  name: placement
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{host}}/api/videos/{{videoId}}/placement
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+body:json {
+  {
+    "roadmapId": {{videoRoadmapId}},
+    "position": 0
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  const hasRoadmap = Boolean(bru.getEnvVar("videoRoadmapId"));
+  test("answers 200 with the session, an id and videoRoadmapId, 400 without videoRoadmapId, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : !hasRoadmap ? 400 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasRoadmap && hasId) {
+    test("returns the video at the requested position", function () {
+      const video = res.getBody();
+      expect(video.roadmapId).to.equal(Number(bru.getEnvVar("videoRoadmapId")));
+      expect(video.position).to.equal(0);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only: 403 for a user session. Moves {{videoId}} to the roadmap {{videoRoadmapId}} at the given position; the status is unchanged.
+  Positions are sort keys (ties broken by id). 404 for a missing or deleted roadmap or video; 400 for a missing roadmapId or a negative position.
+}

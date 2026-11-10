@@ -1,3 +1,4 @@
+using backend.Authorization;
 using backend.Data;
 using backend.Models;
 
@@ -5,6 +6,8 @@ namespace EpicCoders.Tests;
 
 internal static class TestAccounts
 {
+    public static Viewer ViewerOf(Account account) => new(account.Id, account is Admin);
+
     public static async Task<User> AddUserAsync(AppDbContext db, string username)
     {
         var user = new User

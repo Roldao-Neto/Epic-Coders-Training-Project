@@ -1,0 +1,50 @@
+meta {
+  name: link-video
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{host}}/api/questions/{{questionId}}/video
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "videoId": {{linkVideoId}}
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const linkVideoId = bru.getEnvVar("linkVideoId");
+  const expected = !hasSession ? 401 : linkVideoId ? 200 : 400;
+
+  test(`answers ${expected} (401 without a session, 400 without linkVideoId, 200 with both)`, function () {
+    expect(res.getStatus()).to.equal(expected);
+  });
+
+  if (expected === 200) {
+    test("returns the question linked to the video", function () {
+      expect(res.getBody().videoSolutionId).to.equal(Number(linkVideoId));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Author or any admin (403 otherwise). Links {{questionId}} to the video id in linkVideoId (env var, an approved video or one the caller authored; a pending one links but `videoSolutionId` stays null in the response).
+  Leave linkVideoId empty for a folder run without videos (400, body without a valid videoId).
+  404 for an unknown, deleted or not visible video; `"videoId": null` unlinks.
+}

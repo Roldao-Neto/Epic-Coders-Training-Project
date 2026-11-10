@@ -14,6 +14,14 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<TeamService>();
+builder.Services.AddScoped<StudyGroupService>();
+builder.Services.AddScoped<QuestionService>();
+builder.Services.AddScoped<VideoService>();
+builder.Services.AddScoped<RoadmapService>();
+builder.Services.AddScoped<CommentService>();
+builder.Services.AddScoped<UserProfileService>();
+builder.Services.AddScoped<UserModerationService>();
+builder.Services.AddQuestionLimits(builder.Configuration);
 builder.Services.AddGitHubAuthentication(builder.Configuration);
 builder.Services.AddSessionAuthentication();
 builder.Services.AddAuthorizationPolicies();

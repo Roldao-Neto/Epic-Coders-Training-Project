@@ -1,0 +1,44 @@
+meta {
+  name: like
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{host}}/api/videos/{{videoId}}/like
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  test("answers 200 with the session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasId) {
+    test("returns the reaction state of the caller", function () {
+      const reaction = res.getBody();
+      expect(reaction).to.have.property("likes");
+      expect(reaction).to.have.property("dislikes");
+      expect(reaction.liked).to.equal(true);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  User sessions only (403 for an admin). Toggles: sending it again removes the like.
+  Choosing like removes the dislike reaction. 404 when the video is hidden from the caller (pending or rejected, not the author).
+}

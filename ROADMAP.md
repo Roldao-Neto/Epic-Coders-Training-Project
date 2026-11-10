@@ -21,7 +21,7 @@ Implementation order for the MVP defined in `AGENTS.md`. Domain model: `docs/cla
 - [x] Endpoints: login, callback, me, logout
 - [x] Protected routes + Bruno collection + tests
 
-## 3. Backend Feature Slices (current)
+## 3. Backend Feature Slices
 
 Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments → Profiles & Metrics.
 
@@ -33,42 +33,49 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 
 ### Study Groups
 
-- [ ] Create, update, disband (soft)
-- [ ] Join/leave (many-to-many)
+- [x] Create, update, disband (soft)
+- [x] Join/leave (many-to-many)
 - [x] Manager transfer
 
 ### Questions
 
-- [ ] Create, update, soft delete; external flag; statement/solution paths
-- [ ] Like/dislike toggle
-- [ ] Mark solved/tried (updates user and question metrics)
-- [ ] Optional link to a video
+- [x] Create, update, soft delete; external flag; statement/solution paths
+- [x] Like/dislike toggle
+- [x] Mark solved/tried (updates user and question metrics)
+- [x] Optional link to a video
 
 ### Videos
 
-- [ ] Create, update, soft delete
-- [ ] Like/dislike toggle
-- [ ] List attached questions
+- [x] Create, update, soft delete
+- [x] Like/dislike toggle
+- [x] List attached questions
 
 ### Roadmaps
 
-- [ ] Create, update, soft delete
-- [ ] Tree navigation (parent/children)
-- [ ] Open-access flag enforcement
-- [ ] Attach videos
+- [x] Create, update, soft delete
+- [x] Tree navigation (parent/children)
+- [x] Open-access flag enforcement
+- [x] Attach videos
 
 ### Comments
 
-- [ ] Create on videos, soft delete (author only)
-- [ ] Nested replies
+- [x] Create on videos, soft delete (author only)
+- [x] Nested replies
 
 ### Profiles & Metrics
 
-- [ ] User profile: metrics, solved/tried lists
-- [ ] Team metrics view
-- [ ] Question metrics view
+- [x] User profile: metrics, solved/tried lists
+- [x] Team metrics view
+- [x] Question metrics view
 
-## 4. Hardening & Release Prep
+### Ownership & Moderation (change request)
+
+- [x] Questions: account-owned (author or admin edit/delete), configurable limits, list filters
+- [x] Videos: uploads into a roadmap, admin approval for user uploads (pending/approved/rejected), admin placement
+- [x] Roadmaps: admin-controlled order of roadmaps and videos
+- [x] Moderation: admin edit/soft delete of any comment/video/question/roadmap; video-posting ban
+
+## 4. Hardening & Release Prep (current)
 
 - [ ] Global error-handling middleware
 - [ ] OpenAPI/Swagger UI

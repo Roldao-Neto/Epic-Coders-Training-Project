@@ -1,0 +1,52 @@
+meta {
+  name: update
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{host}}/api/questions/{{questionId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "title": "Two Sum (updated)",
+    "isExternal": true,
+    "questionPath": "https://example.com/two-sum",
+    "solutionPath": null
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("replaces all fields", function () {
+      const question = res.getBody();
+      expect(question.title).to.equal("Two Sum (updated)");
+      expect(question.isExternal).to.equal(true);
+      expect(question.solutionPath).to.equal(null);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Author or any admin (403 otherwise). Replaces every field of {{questionId}}; same validation as create.
+}

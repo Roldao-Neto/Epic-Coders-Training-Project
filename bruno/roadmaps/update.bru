@@ -1,0 +1,48 @@
+meta {
+  name: update
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{host}}/api/roadmaps/{{roadmapId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+body:json {
+  {
+    "title": "Dynamic Programming (updated)",
+    "isOpenAccess": false,
+    "position": 3
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+
+  test("answers 200 with the session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("returns the new position", function () {
+      expect(res.getBody().position).to.equal(3);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only. Replaces every field of {{roadmapId}}; same validation as create, including `position` (sibling order).
+}

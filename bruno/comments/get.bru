@@ -1,0 +1,42 @@
+meta {
+  name: get
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/api/comments/{{commentId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasVideo = Boolean(bru.getEnvVar("commentVideoId"));
+
+  test("answers 200 with a session and video, 404 without a video, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasVideo ? 200 : 404);
+  });
+
+  if (hasSession && hasVideo) {
+    test("returns the created comment", function () {
+      expect(res.getBody().id).to.equal(bru.getVar("commentId"));
+      expect(res.getBody().text).to.equal("Great explanation.");
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Any session. 404 when the comment is missing or its video is deleted or not visible (commentVideoId must be approved or the caller's own); a deleted comment is still returned with the removed text.
+}

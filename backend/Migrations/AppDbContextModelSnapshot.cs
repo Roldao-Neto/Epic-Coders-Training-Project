@@ -278,6 +278,9 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AuthorId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("DeletedWhen")
                         .HasColumnType("timestamp with time zone");
 
@@ -300,6 +303,8 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AuthorId");
+
                     b.HasIndex("VideoSolutionId");
 
                     b.ToTable("Questions");
@@ -321,6 +326,9 @@ namespace backend.Migrations
 
                     b.Property<bool>("IsOpenAccess")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -426,13 +434,22 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AuthorId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("DeletedWhen")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<TimeSpan>("Duration")
                         .HasColumnType("interval");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("RoadmapId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
                         .HasColumnType("integer");
 
                     b.Property<string>("Title")
@@ -444,6 +461,8 @@ namespace backend.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
 
                     b.HasIndex("RoadmapId");
 
@@ -463,6 +482,9 @@ namespace backend.Migrations
 
                     b.Property<int?>("TeamId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("VideoBannedWhen")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasIndex("TeamId");
 
@@ -576,7 +598,7 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Comment", b =>
                 {
-                    b.HasOne("backend.Models.User", "Author")
+                    b.HasOne("backend.Models.Account", "Author")
                         .WithMany()
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -618,10 +640,17 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Question", b =>
                 {
+                    b.HasOne("backend.Models.Account", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("backend.Models.Video", "VideoSolution")
                         .WithMany("Questions")
                         .HasForeignKey("VideoSolutionId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Author");
 
                     b.Navigation("VideoSolution");
                 });
@@ -676,10 +705,19 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Video", b =>
                 {
-                    b.HasOne("backend.Models.Roadmap", null)
+                    b.HasOne("backend.Models.Account", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.Roadmap", "Roadmap")
                         .WithMany("Videos")
                         .HasForeignKey("RoadmapId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Roadmap");
                 });
 
             modelBuilder.Entity("backend.Models.User", b =>

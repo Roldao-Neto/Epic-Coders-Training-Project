@@ -1,0 +1,49 @@
+meta {
+  name: update
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{host}}/api/videos/{{videoId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "url": "https://example.com/two-sum-video-v2",
+    "title": "Two Sum explained (updated)",
+    "durationSeconds": 720
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  test("answers 200 with the session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+
+  if (hasSession && hasId) {
+    test("sends the video back to Pending", function () {
+      expect(res.getBody().status).to.equal("Pending");
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Author (sessionCookie) or any admin. 403 for another user on a visible video, 404 when it is hidden from the caller.
+  Replaces every field of {{videoId}}; same validation as create. A user edit resets the status to Pending; an admin edit keeps the current status.
+}

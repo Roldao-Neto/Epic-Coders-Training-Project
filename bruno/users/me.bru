@@ -1,0 +1,51 @@
+meta {
+  name: me
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{host}}/api/users/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && !bru.getEnvVar("profileUserId")) {
+    bru.setVar("profileUserId", res.getBody().id);
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("returns the profile without email", function () {
+      const body = res.getBody();
+      expect(body).to.have.property("metrics");
+      expect(body).to.have.property("solved");
+      expect(body).to.have.property("tried");
+      expect(body).to.not.have.property("email");
+      expect(body.isBannedFromVideos).to.be.a("boolean");
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Returns the session user's profile. Unless `profileUserId` is set in `Local.bru`, stores the user's id in the runtime var `profileUserId` for `get`.
+}

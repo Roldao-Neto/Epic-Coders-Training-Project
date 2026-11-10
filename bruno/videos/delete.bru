@@ -1,0 +1,34 @@
+meta {
+  name: delete
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{host}}/api/videos/{{videoId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  test("answers 204 with the session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 204 : 401);
+  });
+
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Author (sessionCookie) or any admin; 403 for another user. Soft-deletes {{videoId}}; a following get answers 404 and list omits it.
+}

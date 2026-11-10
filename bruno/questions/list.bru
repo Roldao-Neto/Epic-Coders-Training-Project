@@ -1,0 +1,34 @@
+meta {
+  name: list
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{host}}/api/questions
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Active questions ordered by id; deleted ones are absent. Optional kind and authorId filters (see list-recommended).
+}

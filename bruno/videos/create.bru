@@ -1,0 +1,63 @@
+meta {
+  name: create
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/api/videos
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "url": "https://example.com/two-sum-video",
+    "title": "Two Sum explained",
+    "durationSeconds": 600,
+    "roadmapId": {{videoRoadmapId}}
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasRoadmap = Boolean(bru.getEnvVar("videoRoadmapId"));
+  if (res.getStatus() === 201) {
+    bru.setVar("videoId", res.getBody().id);
+  }
+
+  test("answers 201 with a session and videoRoadmapId, 400 without videoRoadmapId, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasRoadmap ? 201 : 400);
+  });
+
+  if (hasSession && hasRoadmap) {
+    test("returns a pending video with its Location and no reactions", function () {
+      const video = res.getBody();
+      expect(video.title).to.equal("Two Sum explained");
+      expect(video.durationSeconds).to.equal(600);
+      expect(video.status).to.equal("Pending");
+      expect(video.likes).to.equal(0);
+      expect(video.dislikes).to.equal(0);
+      expect(res.getHeader("Location")).to.include(`/api/videos/${video.id}`);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Users (sessionCookie) and admins may upload; a user video is Pending until an admin approves it, an admin upload is Approved immediately.
+  Set the env var videoRoadmapId to an active roadmap id (e.g. from roadmaps/create); the video always belongs to that roadmap. 400 while it is empty.
+  403 for a user banned from videos. 404 for a missing or deleted roadmap.
+  Stores the new id in the runtime var videoId used by the other video requests.
+  400 for a blank title, a url that is not an absolute http(s) URL, or a durationSeconds outside 0-86400.
+}

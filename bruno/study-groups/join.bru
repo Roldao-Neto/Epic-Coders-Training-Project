@@ -1,0 +1,35 @@
+meta {
+  name: join
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{host}}/api/study-groups/{{otherStudyGroupId}}/members
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Joins the study group otherStudyGroupId: a group created by a second account (set the env var).
+  409 when the caller is already a member; 404 when it is disbanded. Users may join several groups.
+}

@@ -1,0 +1,50 @@
+meta {
+  name: reply
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{host}}/api/comments/{{commentId}}/replies
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "text": "Thanks, glad it helped."
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasVideo = Boolean(bru.getEnvVar("commentVideoId"));
+
+  test("answers 201 with a session and video, 404 without a video, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasVideo ? 201 : 404);
+  });
+
+  if (hasSession && hasVideo) {
+    test("returns the reply with its Location", function () {
+      const reply = res.getBody();
+      expect(reply.text).to.equal("Thanks, glad it helped.");
+      expect(reply.replies).to.have.length(0);
+      expect(res.getHeader("Location")).to.include(`/api/comments/${reply.id}`);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Replies to the runtime var commentId. Users and admins may reply; 404 when the comment is missing or its video is deleted or not visible to the caller (commentVideoId must be approved or the caller's own); 409 when the parent is deleted. The reply nests under its parent in the thread; replies can nest to any depth.
+}

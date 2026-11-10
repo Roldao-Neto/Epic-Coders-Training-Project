@@ -1,0 +1,35 @@
+meta {
+  name: ban-videos
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{host}}/api/users/{{banUserId}}/video-ban
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+  const hasUser = Boolean(bru.getEnvVar("banUserId"));
+
+  test("answers 204 with an admin session and user, 404 without a user, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasUser ? 204 : 404);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only (adminSessionCookie): 403 for a user session. Bans the user from creating videos (403 on video create); everything else stays allowed. Idempotent. Needs env var banUserId (an active user's id, set in Local.bru); while it is empty the URL matches no route: 401 without a session (fallback policy runs first, verified by curl), 404 with one. 404 for a missing, deactivated or admin target.
+}

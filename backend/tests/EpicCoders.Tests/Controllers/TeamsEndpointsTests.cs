@@ -72,6 +72,37 @@ public class TeamsEndpointsTests
     }
 
     [Fact]
+    public async Task Metrics_ReflectMemberAttempts_AndDisbandedIs404()
+    {
+        using var factory = AuthTestFactory.Create();
+        int questionId;
+        using (var scope = factory.Services.CreateScope())
+            questionId = (await TestContent.AddQuestionAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>())).Id;
+        using var client = await LoggedInClientAsync(factory);
+        var team = await CreateTeamAsync(client);
+        await client.PostAsJsonAsync($"/api/questions/{questionId}/attempts", new { verdict = "Accepted" });
+
+        var metrics = await client.GetFromJsonAsync<MetricResponse>($"/api/teams/{team.Id}/metrics");
+        Assert.Equal(1, metrics!.Attempts);
+        Assert.Equal(1, metrics.Accepted);
+
+        await client.DeleteAsync($"/api/teams/{team.Id}");
+        var afterDisband = await client.GetAsync($"/api/teams/{team.Id}/metrics");
+        Assert.Equal(HttpStatusCode.NotFound, afterDisband.StatusCode);
+    }
+
+    [Fact]
+    public async Task Metrics_WithoutSession_ReturnsUnauthorized()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var client = AuthTestFactory.CreateClient(factory);
+
+        var response = await client.GetAsync("/api/teams/1/metrics");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Create_WhenAlreadyInTeam_ReturnsConflict()
     {
         using var factory = AuthTestFactory.Create();

@@ -19,6 +19,9 @@ services:
 
   backend:
     build: ./backend
+    environment:
+      QuestionLimits__TitleMaxLength: ${QUESTION_TITLE_MAX_LENGTH:-200}
+      QuestionLimits__PathMaxLength: ${QUESTION_PATH_MAX_LENGTH:-2048}
     depends_on:
       postgres_db:
         condition: service_healthy

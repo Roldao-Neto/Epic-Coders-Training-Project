@@ -1,0 +1,35 @@
+meta {
+  name: get
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/api/questions/{{questionId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasId = Boolean(bru.getVar("questionId"));
+
+  test("answers 200 with a session and an id, 404 without an id, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Any session may read. 404 once the question is deleted.
+}

@@ -11,5 +11,5 @@ public class Comment
 
     public Comment? Parent { get; set; }
     public List<Comment> Comments { get; set; } = [];
-    public required User Author { get; set; }
+    public required Account Author { get; set; }
 }

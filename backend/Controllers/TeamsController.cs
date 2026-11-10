@@ -25,6 +25,10 @@ public class TeamsController(TeamService teams) : ControllerBase
     public async Task<ActionResult<TeamResponse>> Get(int id, CancellationToken cancellationToken) =>
         TeamResponse.From(await teams.GetAsync(id, cancellationToken));
 
+    [HttpGet("{id:int}/metrics")]
+    public async Task<ActionResult<MetricResponse>> Metrics(int id, CancellationToken cancellationToken) =>
+        MetricResponse.From(await teams.GetMetricsAsync(id, cancellationToken));
+
     [HttpPut("{id:int}")]
     public async Task<ActionResult<TeamResponse>> Rename(int id, TeamNameRequest request, CancellationToken cancellationToken) =>
         TeamResponse.From(await teams.RenameAsync(User.GetAccountId(), id, request.Name, cancellationToken));

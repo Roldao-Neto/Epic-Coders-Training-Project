@@ -1,0 +1,42 @@
+meta {
+  name: list-recommended
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{host}}/api/questions?kind=recommended
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("lists only external questions", function () {
+      res.getBody().forEach(function (question) {
+        expect(question.isExternal).to.equal(true);
+      });
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Filters: kind = authored (internal), recommended (external) or linked (approved video solution); authorId = <account id>. Combinable.
+}

@@ -1,0 +1,40 @@
+meta {
+  name: get
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/api/users/{{profileUserId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("returns the requested profile", function () {
+      expect(String(res.getBody().id)).to.equal(String(bru.getVar("profileUserId") ?? bru.getEnvVar("profileUserId")));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Returns the profile of user {{profileUserId}} (set by `me`, or in `Local.bru` to view another user); 404 when missing, deactivated or an admin.
+}

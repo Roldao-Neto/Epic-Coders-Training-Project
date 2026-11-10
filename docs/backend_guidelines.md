@@ -17,6 +17,7 @@
 
 - `GitHub:ClientId` and `GitHub:ClientSecret` are never committed. Locally set them with `dotnet user-secrets set "GitHub:ClientId" <value>` (same for `ClientSecret`); deployments use the `GitHub__ClientId` / `GitHub__ClientSecret` environment variables.
 - `GitHub:CallbackPath` is `/api/auth/callback` and must match the callback URL registered in the GitHub OAuth app.
+- `QuestionLimits:TitleMaxLength` (default `200`) and `QuestionLimits:PathMaxLength` (default `2048`) are placeholders pending the BOCA values; env vars `QuestionLimits__TitleMaxLength` / `QuestionLimits__PathMaxLength` (`.env`: `QUESTION_TITLE_MAX_LENGTH` / `QUESTION_PATH_MAX_LENGTH`, passed by `compose.yaml`).
 
 ## Authentication
 
@@ -25,7 +26,7 @@
 - `GET /api/auth/me` returns the session claims as `MeResponse` (`id`, `username`, `email`, `role`, `githubName`); no database access.
 - `POST /api/auth/logout` signs out of `Session` and answers `204`, deleting the `SessionTickets` row and expiring the cookie; a replayed cookie answers `401`.
 - `AddAuthorizationPolicies` (`backend/Extensions/AuthorizationExtensions.cs`) registers the `Admin` policy (`RequireRole(Roles.Admin)`); "Admin" is the `AuthorizationExtensions.AdminPolicy` constant. `Program.cs` calls it after `AddSessionAuthentication`.
-- Every endpoint requires a session by default (fallback policy `RequireAuthenticatedUser`); only `GET /api/auth/login` is `[AllowAnonymous]`, and a new anonymous endpoint must opt out the same way. Admin-only endpoints use `[Authorize(Policy = AuthorizationExtensions.AdminPolicy)]`.
+- Every endpoint requires a session by default (fallback policy `RequireAuthenticatedUser`); only `GET /api/auth/login`, `GET /api/roadmaps` and `GET /api/roadmaps/{id}` are `[AllowAnonymous]`, and a new anonymous endpoint must opt out the same way. Admin-only endpoints use `[Authorize(Policy = AuthorizationExtensions.AdminPolicy)]`.
 - On every authenticated request `SessionValidator` (`backend/Services/SessionValidator.cs`) checks the account still exists and has no `DeletedWhen`; otherwise the session is rejected (`401`) and its `SessionTickets` row deleted.
 - `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
 - The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `Role` = `user` or `admin` per the account type (`backend/Authorization/Roles.cs`), `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/api/auth/me`; a remote failure answers `502` with the error message.
@@ -37,7 +38,7 @@
 
 ## Errors
 
-Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; `DomainExceptionFilter` (`backend/Controllers/`) answers them as `ProblemDetails`: `InvalidInputException` → `400`, `ForbiddenException` → `403`, `NotFoundException` → `404`, `ConflictException` → `409`. Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs. Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
+Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; `DomainExceptionFilter` (`backend/Controllers/`) answers them as `ProblemDetails`: `InvalidInputException` → `400`, `ForbiddenException` → `403`, `NotFoundException` → `404`, `ConflictException` → `409`. Services may accept request DTOs and return response DTOs (`TeamService` uses primitives and entities; both are accepted). Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs. Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
 
 ## Teams
 
@@ -48,6 +49,7 @@ Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; 
 | `POST /api/teams` | `201` + `Location` | caller becomes creator, manager and first member; `409` if already in a team |
 | `GET /api/teams` | `200` | active teams, ordered by id |
 | `GET /api/teams/{id}` | `200` | `404` if missing or disbanded |
+| `GET /api/teams/{id}/metrics` | `200` | `MetricResponse` of the team; `404` if missing or disbanded |
 | `PUT /api/teams/{id}` | `200` | rename; manager only |
 | `DELETE /api/teams/{id}` | `204` | soft disband (`DeletedWhen`), members freed; manager only |
 | `PUT /api/teams/{id}/manager` | `200` | body `ManagerTransferRequest` (`userId`); manager only; `409` if the target is not a member or is the caller |
@@ -60,14 +62,145 @@ Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; 
 - The manager cannot leave; transfer management or disband first.
 - Known limit: concurrent joins can exceed the cap (no row lock yet, phase 4).
 - `Creator` never changes; only `Manager` moves.
+- Team metrics count attempts made while the user belonged to the team; they are not recomputed when members change.
 - A disbanded team keeps its row, `Creator` and `Manager`; members' `TeamId` is cleared so they can join another team.
+
+## Study Groups
+
+`StudyGroupsController` → `StudyGroupService`. Bodies use `StudyGroupNameRequest` (`name`, max 64 characters); responses use `StudyGroupResponse` (`id`, `name`, `creatorId`, `managerId`, `members[]` of `id` / `username`).
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `POST /api/study-groups` | `201` + `Location` | caller becomes creator, manager and first member; no per-user limit |
+| `GET /api/study-groups` | `200` | active groups, ordered by id |
+| `GET /api/study-groups/{id}` | `200` | `404` if missing or disbanded |
+| `PUT /api/study-groups/{id}` | `200` | rename; manager only |
+| `DELETE /api/study-groups/{id}` | `204` | soft disband (`DeletedWhen`); manager only |
+| `POST /api/study-groups/{id}/members` | `200` | caller joins; `409` if already a member, `404` if disbanded |
+| `DELETE /api/study-groups/{id}/members/me` | `204` | caller leaves; `409` if not a member or the manager |
+| `PUT /api/study-groups/{id}/manager` | `200` | body `ManagerTransferRequest` (`userId`); manager only; `409` if the target is not a member or is the caller |
+
+- Only `User` accounts create groups; an `Admin` caller gets `403`.
+- Names are trimmed; blank names answer `400`.
+- A disbanded group keeps its row and member links but answers `404` and is not listed.
+- A user may belong to several groups, with no member cap.
+- The manager cannot leave; transfer management or disband first.
+- `Creator` never changes; only `Manager` moves.
+
+## Questions
+
+`QuestionsController` → `QuestionService`. Bodies use `QuestionRequest` (`title`, `isExternal`, `questionPath`, optional `solutionPath`; lengths limited by `QuestionLimits`, `400` when exceeded); `questionPath` and `solutionPath` follow the same rules: external → absolute `http`/`https` URL, internal → relative path with no scheme and no `..` segment (`400` otherwise); responses use `QuestionResponse` (`id`, `title`, `isExternal`, `questionPath`, `solutionPath`, `authorId`, `videoSolutionId`, `likes`, `dislikes`); reactions answer `ReactionResponse` (`likes`, `dislikes`, `liked`, `disliked`).
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `POST /api/questions` | `201` + `Location` | users and admins; the caller becomes the author |
+| `GET /api/questions` | `200` | any session; active questions, ordered by id; optional `kind` (`authored` = internal, `recommended` = external, `linked` = approved video solution; unknown `400`) and `authorId` filters, combinable |
+| `GET /api/questions/{id}` | `200` | any session; `404` if missing or deleted |
+| `PUT /api/questions/{id}` | `200` | author or admin (`403` otherwise); replaces all fields |
+| `DELETE /api/questions/{id}` | `204` | author or admin (`403` otherwise); soft delete (`DeletedWhen`) |
+| `POST /api/questions/{id}/like` | `200` | users only (`403` admin); toggle |
+| `POST /api/questions/{id}/dislike` | `200` | users only (`403` admin); toggle |
+| `POST /api/questions/{id}/attempts` | `200` | users only (`403` admin); body `{ "verdict" }`; answers `AttemptResponse` (`solved`, `tried`); unknown or missing verdict `400` |
+| `GET /api/questions/{id}/metrics` | `200` | any session; `MetricResponse` of the question; `404` if missing or deleted |
+| `PUT /api/questions/{id}/video` | `200` | author or admin; body `{ "videoId" }`; `null` unlinks; unknown, deleted or not visible to the caller video `404` |
+
+- Writes need an active account (user or admin); update, link and delete need the author or an admin; a question without author is admin-only.
+- Title and paths are trimmed; a blank title or path answers `400`; a blank `solutionPath` is stored as null.
+- `videoSolutionId` is null when the linked video is soft-deleted or not `Approved`.
+- Creating a question also creates its `Metric`.
+- Like / dislike toggle: repeating a reaction removes it; choosing one removes the opposite (`Reactions.Toggle`).
+- Verdicts: `Accepted`, `WrongAnswer`, `TimeLimit`, `MemoryLimit`, `RuntimeError`, `CompilationError`, `IdlenessLimitExceeded`, `SecurityViolation`.
+- An attempt increments `N_Attempts` and the verdict counter on the caller's metrics, the question's metric and the caller's active team metrics (if any).
+- Solved and tried are disjoint per user: `Accepted` marks solved and clears tried; any other verdict marks tried unless already solved.
+
+## Videos
+
+`VideosController` → `VideoService`. Bodies use `VideoCreateRequest` for `POST` (`url` max 2048, `title` max 200, `durationSeconds` 0-86400, `roadmapId`) and `VideoRequest` (same without `roadmapId`) for `PUT`; responses use `VideoResponse` (`id`, `url`, `title`, `durationSeconds`, `likes`, `dislikes`, `authorId`, `roadmapId`, `position`, `status`). `status` is `Pending`, `Approved` or `Rejected`.
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `POST /api/videos` | `201` + `Location` | users (not video-banned, `403`) get `Pending`; admins get `Approved`; roadmap must be active (`404`); the caller becomes the author |
+| `GET /api/videos` | `200` | any session; visible videos, ordered by id |
+| `GET /api/videos/pending` | `200` `VideoResponse[]` | admin only; `Pending` videos, ordered by id |
+| `GET /api/videos/{id}` | `200` | any session; `404` if missing, deleted or not visible |
+| `PUT /api/videos/{id}` | `200` | author or admin (`403` otherwise); replaces url, title and duration |
+| `DELETE /api/videos/{id}` | `204` | author or admin (`403` otherwise); soft delete (`DeletedWhen`) |
+| `POST /api/videos/{id}/approve` | `200` | admin only; already `Approved` `409` |
+| `POST /api/videos/{id}/reject` | `200` | admin only; already `Rejected` `409`; approved videos may be rejected |
+| `PUT /api/videos/{id}/placement` | `200` | admin only; body `{ "roadmapId", "position" }`; moves or reorders, status unchanged; deleted roadmap or video `404` |
+| `GET /api/videos/{id}/questions` | `200` `QuestionResponse[]` | any session; active questions linked to the video, ordered by id; `404` if the video is not visible |
+| `POST /api/videos/{id}/like` | `200` `ReactionResponse` | users only (`403` admin); toggle |
+| `POST /api/videos/{id}/dislike` | `200` `ReactionResponse` | users only (`403` admin); toggle |
+
+- A video is always inside a roadmap: `roadmapId` is required on create and placement never detaches.
+- Visibility: `Approved` videos are visible to every session; `Pending` and `Rejected` only to their author and admins (`404` for others, also on comments, questions and reactions) and hidden from every list. Visibility is checked before ownership.
+- A user's edit resets the video to `Pending`; an admin's edit keeps the status.
+- New videos append to their roadmap (`position` = max + 1, `0` when empty); positions are sort keys, ties broken by id.
+- Title and url are trimmed; a blank title answers `400`; `url` must be an absolute `http` / `https` URL.
+- Like / dislike toggle works as for questions (`Reactions.Toggle`).
+- Soft delete keeps linked questions, the roadmap link and comments; the question's `videoSolutionId` becomes null, and also while the linked video is not `Approved`.
+
+## Roadmaps
+
+`RoadmapsController` → `RoadmapService`. Bodies use `RoadmapRequest` (`title` max 200, `isOpenAccess`, `position` >= 0, optional `parentId`); responses use `RoadmapResponse` (`id`, `title`, `isOpenAccess`, `position`, `parentId`, `children` of `id`, `title`, `isOpenAccess`, `position`, `videos` of `id`, `title`, `url`, `durationSeconds`, `position`, `status`, `authorId`).
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `POST /api/roadmaps` | `201` + `Location` | admin only |
+| `GET /api/roadmaps` | `200` | anonymous allowed; active root roadmaps, ordered by `position` then id |
+| `GET /api/roadmaps/{id}` | `200` | anonymous allowed (open roadmaps only); `404` if missing or deleted; `parentId` is `null` for anonymous callers when the parent is closed or deleted |
+| `PUT /api/roadmaps/{id}` | `200` | admin only; replaces all fields |
+| `DELETE /api/roadmaps/{id}` | `204` | admin only; soft delete (`DeletedWhen`); active children or videos `409` |
+
+- Writes are admin-only (`AuthorizationExtensions.AdminPolicy`); videos enter and move through `POST /api/videos` and `PUT /api/videos/{id}/placement`.
+- The title is trimmed; a blank title answers `400`.
+- Tree: `parentId` must be an active roadmap (`404`); an update whose parent is the roadmap itself or a descendant answers `409`; deleted children are hidden from `children`.
+- Order: roots, `children` and `videos` are sorted by `position` then id; positions are sort keys (duplicates allowed, no renumbering).
+- Open access: anonymous callers see only `isOpenAccess` roadmaps (closed → `404`, filtered from the list and from `children`); any session sees everything.
+- `videos` lists only videos visible to the caller (pending and rejected ones only for their author and admins; anonymous callers see approved ones).
+- Deleting a roadmap that still has non-deleted videos answers `409`: move or delete them first.
+
+## Comments
+
+`CommentsController` → `CommentService`. Bodies use `CommentTextRequest` (`text` max 2000); responses use `CommentResponse` (`id`, `authorId`, `authorUsername`, `text`, `date`, `isDeleted`, `replies`).
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `GET /api/videos/{videoId}/comments` | `200` | any session; top-level comments ordered by date, each with its replies; `404` if the video is missing, deleted or not visible |
+| `POST /api/videos/{videoId}/comments` | `201` + `Location` | users and admins; `404` if the video is missing, deleted or not visible |
+| `GET /api/comments/{id}` | `200` | any session; `404` if missing or its video is deleted or not visible; deleted comments are returned |
+| `POST /api/comments/{id}/replies` | `201` + `Location` | users and admins; `404` as for `GET`; deleted parent `409` |
+| `DELETE /api/comments/{id}` | `204` | author or admin (`403` otherwise); already deleted `409`; soft delete (`DeletedWhen`) |
+
+- The text is trimmed; a blank text answers `400`.
+- A reply joins the parent's video and nests under it, to any depth.
+- A deleted comment keeps its row and replies; its `text` is `[comentário removido]` and `isDeleted` is `true`.
+
+## Profiles & Metrics
+
+`UsersController` → `UserProfileService`, `UserModerationService`. Responses use `UserProfileResponse` (`id`, `username`, `creationDate`, `teamId`, `isBannedFromVideos`, `metrics`, `solved`, `tried`; no email) with `MetricResponse` (`attempts`, `accepted`, `wrongAnswer`, `timeLimit`, `memoryLimit`, `runtimeError`, `compilationError`, `idlenessLimitExceeded`, `securityViolation`).
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `GET /api/users/me` | `200` | any session; the caller's profile; an admin session gets `404` (admins have no user profile) |
+| `GET /api/users/{id}` | `200` | any session; `404` if missing, deactivated or an admin account |
+| `PUT /api/users/{id}/video-ban` | `204` | admin only; idempotent (keeps the first `VideoBannedWhen`); `404` if missing, deactivated or an admin account |
+| `DELETE /api/users/{id}/video-ban` | `204` | admin only; idempotent; same `404` rules |
+
+- `solved` and `tried` list active questions (`id`, `title`) ordered by id; deleted questions are hidden.
+- A video ban applies to users only and blocks only video creation (`403`); the user keeps editing or deleting their videos, commenting, reacting, attempting, creating questions and joining groups.
+
+## Concurrency
+
+- Known limit (phase 4): simultaneous attempts can lose a metric increment, and simultaneous likes or study-group joins can hit a duplicate join-table key (`500`).
 
 ## Schema Conventions
 
 Configurations live in `backend/Data/Configurations/`, one per entity, applied by `AppDbContext` via `ApplyConfigurationsFromAssembly`. Every relationship is declared exactly once with a named shadow FK (`<Navigation>Id`); nothing relies on EF conventions.
 
 - TPH: `Account` maps to `Accounts`; discriminator column `AccountType` with values `user` (`User`) and `admin` (`Admin`).
-- Delete behavior: `Restrict` on every FK. Join tables hold plain links (no soft-delete columns) and only unliking/unjoining removes rows there.
+- Delete behavior: `Restrict` on every FK. Join tables hold plain links (no soft-delete columns) and rows are removed only by unliking/unjoining, or an `Accepted` attempt (drops the `QuestionTried` row).
+- Ownership and moderation columns: `Videos.AuthorId` and `Questions.AuthorId` are nullable FKs to `Accounts`, and `Comments.AuthorId` (required) targets `Accounts` too (users and admins); `Videos.Status` is an integer (`0` Pending, `1` Approved, `2` Rejected); `Videos.Position` and `Roadmaps.Position` are integer sort keys; `Accounts.VideoBannedWhen` is a nullable timestamp (users only).
 - Unique indexes: `Accounts.Username`, `Accounts.Email`.
 - `SessionTickets`: PK `Key` (GUID string), `Value` (`bytea`, serialized ticket), `IssuedUtc`, `ExpiresUtc` (indexed); no FK to `Accounts`.
 - One-to-one `Metric` owners use unique shadow FKs: `Metrics.UserId`, `Metrics.TeamId`, `Metrics.QuestionId`.

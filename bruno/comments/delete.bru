@@ -1,0 +1,35 @@
+meta {
+  name: delete
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{host}}/api/comments/{{commentId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const hasVideo = Boolean(bru.getEnvVar("commentVideoId"));
+
+  test("answers 204 with a session and video, 404 without a video, 401 without a session", function () {
+    expect(res.getStatus()).to.equal(!hasSession ? 401 : hasVideo ? 204 : 404);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Author or any admin (403 for another user); 409 when already deleted. Soft delete: the comment stays in the thread as "[comentário removido]".
+}

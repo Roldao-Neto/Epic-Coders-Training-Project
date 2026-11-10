@@ -11,6 +11,7 @@ public class Question
     
     public DateTime? DeletedWhen { get; set; }
 
+    public Account? Author { get; set; }
     public Video? VideoSolution { get; set; }
     
     public required Metric Metric { get; set; }

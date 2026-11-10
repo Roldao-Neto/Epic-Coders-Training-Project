@@ -3,6 +3,8 @@ namespace backend.Models;
 public class User : Account
 {
     public required Metric Metrics { get; set; }
+
+    public DateTime? VideoBannedWhen { get; set; }
     
     public Team? Team { get; set; }
     

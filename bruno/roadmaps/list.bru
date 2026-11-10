@@ -1,0 +1,32 @@
+meta {
+  name: list
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{host}}/api/roadmaps
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  test("answers 200 with or without a session", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Active root roadmaps (no parent) ordered by `position` then id; deleted ones are absent.
+}

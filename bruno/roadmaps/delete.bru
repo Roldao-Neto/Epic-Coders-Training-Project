@@ -1,0 +1,34 @@
+meta {
+  name: delete
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{host}}/api/roadmaps/{{roadmapId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+
+  test("answers 204 with the session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 204 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only. Soft-deletes {{roadmapId}} after `delete-child`; 409 while it has active children or non-deleted videos (move or delete them first); a following get answers 404 and list omits it.
+}

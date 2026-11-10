@@ -1,0 +1,42 @@
+meta {
+  name: pending
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{host}}/api/videos/pending
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+  const hasId = Boolean(bru.getVar("videoId"));
+  test("answers 200 with the admin session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession && hasId) {
+    test("lists the created video", function () {
+      const ids = res.getBody().map((video) => video.id);
+      expect(ids).to.include(bru.getVar("videoId"));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only (adminSessionCookie): 403 for a user session.
+  Pending videos by id, awaiting approval; run videos/create first to see {{videoId}}.
+}

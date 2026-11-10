@@ -1,4 +1,5 @@
 using backend.Data;
+using backend.Models;
 using backend.Services;
 
 using Microsoft.EntityFrameworkCore;
@@ -312,6 +313,36 @@ public class TeamServiceTests
 
         await Assert.ThrowsAsync<ConflictException>(() => service.TransferManagerAsync(alice.Id, team.Id, outsider.Id));
         await Assert.ThrowsAsync<ConflictException>(() => service.TransferManagerAsync(alice.Id, team.Id, alice.Id));
+    }
+
+    [Fact]
+    public async Task GetMetrics_ReflectsMemberAttempts()
+    {
+        await using var db = CreateDatabase();
+        var alice = await AddUserAsync(db, "alice");
+        var team = await new TeamService(db).CreateAsync(alice.Id, "Epic");
+        var question = await TestContent.AddQuestionAsync(db);
+        await new QuestionService(db, TestLimits.Default).RecordAttemptAsync(alice.Id, question.Id, Verdict.Accepted);
+        await new QuestionService(db, TestLimits.Default).RecordAttemptAsync(alice.Id, question.Id, Verdict.WrongAnswer);
+
+        var metrics = await new TeamService(db).GetMetricsAsync(team.Id);
+
+        Assert.Equal(2, metrics.N_Attempts);
+        Assert.Equal(1, metrics.N_Accepted);
+        Assert.Equal(1, metrics.N_WrongAnswer);
+    }
+
+    [Fact]
+    public async Task GetMetrics_WhenDisbandedOrMissing_Throws()
+    {
+        await using var db = CreateDatabase();
+        var alice = await AddUserAsync(db, "alice");
+        var service = new TeamService(db);
+        var team = await service.CreateAsync(alice.Id, "Epic");
+        await service.DisbandAsync(alice.Id, team.Id);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetMetricsAsync(team.Id));
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetMetricsAsync(999));
     }
 
     private AppDbContext CreateDatabase() =>

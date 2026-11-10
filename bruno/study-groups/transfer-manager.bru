@@ -1,0 +1,51 @@
+meta {
+  name: transfer-manager
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{host}}/api/study-groups/{{studyGroupId}}/manager
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "userId": {{newManagerId}}
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+  const newManagerId = bru.getEnvVar("newManagerId");
+  const expected = !hasSession ? 401 : newManagerId ? 200 : 400;
+
+  test(`answers ${expected} (401 without session, 400 without newManagerId, 200 with both)`, function () {
+    expect(res.getStatus()).to.equal(expected);
+  });
+
+  if (expected === 200) {
+    test("returns the new manager", function () {
+      expect(res.getBody().managerId).to.equal(Number(newManagerId));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Hands management of {{studyGroupId}} to newManagerId (env var): the id of a second account that
+  joined the study group. Manager only (403); 409 when the target is not a member or is the caller.
+  Leave newManagerId empty for a single-account folder run (400, body without a valid userId).
+  After a real transfer, rename and disband answer 403 for this session.
+}
