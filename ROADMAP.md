@@ -78,7 +78,7 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 ## 4. Hardening & Release Prep (current)
 
 - [x] Global error-handling middleware
-- [ ] OpenAPI/Swagger UI
+- [x] OpenAPI/Swagger UI
 - [ ] Dockerize backend (`ConnectionStrings__Default` override, compose service)
 - [ ] Dev seed data
 - [ ] Full suite green (guidelines: `docs/test_guidelines.md`)

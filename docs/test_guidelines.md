@@ -11,6 +11,7 @@ Tests live in `backend/tests/EpicCoders.Tests`; no database or GitHub credential
 - Auth: `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `login` challenge, the `callback` round-trip (provisioning, session cookie, `Role` claim `user` / `admin`, `502` on failure), `me` / `logout` (`401` without cookie, `204` and revoked session even on cookie replay).
 - Protected routes: a test-only `ProbeController` checks the fallback policy, the `Admin` policy (`401` / `403` / `200`) and that a session of a deactivated account answers `401`.
 - Errors (`ErrorHandlingTests`): domain exception mapping, generic `500` without the exception message, database conflict `409`, problem bodies on `401` / `403` / unknown route.
+- API documentation (`ApiDocumentationTests`): anonymous document and UI in Development, `404` outside it with a session, `401` without one.
 - Teams (`TeamServiceTests`, `TeamsEndpointsTests`): creator = manager = first member, one team per user, admin refused, manager-only rename / disband / transfer, 3-member cap, leave, soft disband, metrics view.
 - Study groups (`StudyGroupServiceTests`, `StudyGroupsEndpointsTests`): same rules as teams without a group limit; members kept after disband.
 - Questions (`QuestionServiceTests`, `QuestionsEndpointsTests`): like / dislike toggle, attempts updating user / question / team metrics, solved / tried transitions, trimming, blank title, external / internal question and solution path rules, soft delete, author / admin ownership, configurable limits, `kind` / `authorId` list filters.
@@ -38,6 +39,7 @@ bru run auth --env Local
 Each folder has a `bru run <folder> --env Local` run; secret vars come from `Local.bru` or the session cookies (see `bruno/auth/callback.md`). Requests branch on their precondition: the expected status changes (`401` / `404` / `400`) while a cookie or id var is empty.
 
 - `auth/`: `login` asserts the redirect to `github.com/login/oauth/authorize`; `me` and `logout` send `sessionCookie` and expect `200` / `204`, otherwise `401`.
+- `openapi/`: `document` asserts `200` and the `openapi` version.
 - `teams/`: `create` → `metrics` → `get` → `rename` → `transfer-manager` → `disband` → `list` on `teamId`, then `join` → `leave` on `otherTeamId`; `transfer-manager` expects `400` while `newManagerId` is empty.
 - `study-groups/`: same flow on `studyGroupId` and `otherStudyGroupId`; reuses `newManagerId`.
 - `questions/`: `create` → `get` → `list` → `list-recommended` → `update` → `like` → `dislike` → `attempt` → `metrics` → `link-video` → `delete` on `questionId`; all send `sessionCookie` (the author; an admin may also write); `link-video` expects `400` while `linkVideoId` is empty.

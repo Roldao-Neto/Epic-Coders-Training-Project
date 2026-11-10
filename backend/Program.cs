@@ -10,6 +10,7 @@ AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultSch
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddApiDocumentation();
 builder.Services.AddErrorHandling();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -31,6 +32,7 @@ var app = builder.Build();
 
 app.UseErrorHandling();
 app.UseHttpsRedirection();
+app.UseApiDocumentation();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

@@ -1,0 +1,34 @@
+meta {
+  name: document
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{host}}/openapi/v1.json
+  body: none
+  auth: none
+}
+
+docs {
+  OpenAPI document of the API. Development only: anonymous in Development, 401 without a
+  session and 404 with one elsewhere. Swagger UI is at {{host}}/swagger.
+}
+
+tests {
+  test("answers 200 with an OpenAPI 3 document", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().openapi.startsWith("3.")).to.be.true;
+  });
+
+  test("lists the auth routes", function () {
+    expect(res.getBody().paths["/api/auth/me"]).to.not.be.undefined;
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
