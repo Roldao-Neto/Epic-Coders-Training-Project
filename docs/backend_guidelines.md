@@ -12,6 +12,9 @@
 - `Program.cs` is the composition root only: service registration, middleware order, `app.Run()`. No business, protocol, or I/O logic.
 - Framework wiring lives in `backend/Extensions/` as `AddXxx` extension methods; config sections bind to typed options in `backend/Configuration/`, validated on startup.
 - Services own the logic (`backend/Services/`); controllers only translate between HTTP and service calls.
+- Services may accept request DTOs and return response DTOs (`TeamService` uses primitives and entities; both are accepted).
+- Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
+- Both csproj files set `TreatWarningsAsErrors`.
 
 ## Configuration
 
@@ -33,9 +36,9 @@
 - Every endpoint requires a session by default (fallback policy `RequireAuthenticatedUser`); only `GET /api/auth/login`, `GET /api/roadmaps`, `GET /api/roadmaps/{id}`, `/health`, `/openapi/v1.json` and `/swagger` are anonymous (`[AllowAnonymous]` or middleware), and a new anonymous endpoint must opt out the same way. Admin-only endpoints use `[Authorize(Policy = AuthorizationExtensions.AdminPolicy)]`.
 - On every authenticated request `SessionValidator` (`backend/Services/SessionValidator.cs`) checks the account still exists and has no `DeletedWhen`; otherwise the session is rejected (`401`) and its `SessionTickets` row deleted.
 - `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
-- The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `Role` = `user` or `admin` per the account type (`backend/Authorization/Roles.cs`), `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/api/auth/me`; a remote failure answers `502` with the error message.
+- The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `Role` = `user` or `admin` per the account type (`backend/Authorization/Roles.cs`), `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/api/auth/me`; a deactivated account answers `403`, any other remote failure `502` with a generic `detail` (logged), both `ProblemDetails`.
 - `GitHubUserClient` (`backend/Services/GitHubUserClient.cs`) reads `/user` and falls back to the primary verified `/user/emails` entry.
-- Accounts are matched by `Email`: an existing account only gets `LastLogin` refreshed; a new one is created as `Admin` when its email is in `Admin:Emails`, otherwise as `User` with a fresh `Metric`; a username collision gets a numeric suffix.
+- Accounts are matched by `Email`: an existing account gets `LastLogin` refreshed (a listed `User` may also be promoted, next bullet); a new one is created as `Admin` when its email is in `Admin:Emails`, otherwise as `User` with a fresh `Metric`, and its `LastLogin` stays empty until its next login; a username collision gets a numeric suffix.
 - A listed existing `User` without team or study-group links (disbanded included) is converted at login by `PostgresAccountTypeConverter` (`backend/Services/AccountTypeConverter.cs`): it deletes its `Metrics`, likes / dislikes and solved / tried rows and clears `VideoBannedWhen`, keeping its authored content. A listed user with such links stays `User` and a warning is logged. Removing an email never demotes (manual SQL edit of `Accounts.AccountType`). The role is fixed in the session at login: changes apply at the next login and other open sessions keep their old role until then.
 - Accounts with `DeletedWhen` set are refused.
 - Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect, `auth/callback.md` covers the session cookie, and `auth/me` / `auth/logout` send the `sessionCookie` secret env var and assert `200` / `204` with it, `401` without a redirect when it is empty.
@@ -46,11 +49,11 @@ Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`. 
 
 | Handler | Answers |
 | --- | --- |
-| `DomainExceptionHandler` | `InvalidInputException` `400`, `ForbiddenException` `403`, `NotFoundException` `404`, `ConflictException` `409`, with the exception message as `detail` |
+| `DomainExceptionHandler` | `InvalidInputException` `400`, `ForbiddenException` `403`, `NotFoundException` `404`, `ConflictException` `409`, with the exception message as `detail`; an unmapped `DomainException` subclass falls through to `500` |
 | `DatabaseConflictExceptionHandler` | `409` for Postgres unique violations and `DbUpdateConcurrencyException`; logged as warning |
 | `UnhandledExceptionHandler` | `500` with a generic `detail`; the exception is only logged |
 
-Bodiless error statuses (`401`, `403`, unknown route `404`, `405`) get a `ProblemDetails` body via `UseStatusCodePages`. Every error body is `application/problem+json` with `traceId`. Services may accept request DTOs and return response DTOs (`TeamService` uses primitives and entities; both are accepted). Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs. Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
+Bodiless error statuses (`401`, `403`, unknown route `404`, `405`) get a `ProblemDetails` body via `UseStatusCodePages`. Every error body is `application/problem+json` with `traceId`. Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs.
 
 ## API Documentation
 

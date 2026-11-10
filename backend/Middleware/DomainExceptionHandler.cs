@@ -18,15 +18,19 @@ public class DomainExceptionHandler(IProblemDetailsService problemDetailsService
             NotFoundException => StatusCodes.Status404NotFound,
             ForbiddenException => StatusCodes.Status403Forbidden,
             InvalidInputException => StatusCodes.Status400BadRequest,
-            _ => StatusCodes.Status409Conflict
+            ConflictException => StatusCodes.Status409Conflict,
+            _ => (int?)null
         };
 
-        httpContext.Response.StatusCode = status;
+        if (status is null)
+            return false;
+
+        httpContext.Response.StatusCode = status.Value;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails { Status = status, Detail = exception.Message }
+            ProblemDetails = new ProblemDetails { Status = status.Value, Detail = exception.Message }
         });
     }
 }

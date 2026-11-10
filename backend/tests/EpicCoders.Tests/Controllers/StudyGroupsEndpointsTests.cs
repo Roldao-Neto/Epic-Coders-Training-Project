@@ -197,6 +197,49 @@ public class StudyGroupsEndpointsTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Create_ForAdmin_ReturnsForbidden()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var admin = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var response = await admin.PostAsJsonAsync("/api/study-groups", new StudyGroupNameRequest("Graphs"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_ForAdmin_ReturnsForbidden()
+    {
+        using var factory = AuthTestFactory.Create();
+        var groupId = await SeedGroupAsync(factory, "alice");
+        using var admin = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var response = await admin.PostAsync($"/api/study-groups/{groupId}/members", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_UnknownOrDisbandedGroup_ReturnsNotFound()
+    {
+        using var factory = AuthTestFactory.Create();
+        var disbandedId = await SeedGroupAsync(factory, "alice");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.StudyGroups.FindAsync(disbandedId))!.DeletedWhen = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
+        using var client = await LoggedInClientAsync(factory);
+
+        var unknown = await client.PostAsync("/api/study-groups/999999/members", null);
+        var disbanded = await client.PostAsync($"/api/study-groups/{disbandedId}/members", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, disbanded.StatusCode);
+    }
+
     private static async Task<StudyGroupResponse> CreateGroupAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync("/api/study-groups", new StudyGroupNameRequest("Mine"));

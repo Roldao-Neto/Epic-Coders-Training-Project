@@ -10,7 +10,8 @@ public class AuthControllerTests
     [Fact]
     public async Task Login_ChallengesGitHub()
     {
-        using var factory = new WebApplicationFactory<Program>()
+        using var baseFactory = new WebApplicationFactory<Program>();
+        using var factory = baseFactory
             .WithWebHostBuilder(builder => builder
                 .UseSetting("GitHub:ClientId", "test-client-id")
                 .UseSetting("GitHub:ClientSecret", "test-client-secret"));

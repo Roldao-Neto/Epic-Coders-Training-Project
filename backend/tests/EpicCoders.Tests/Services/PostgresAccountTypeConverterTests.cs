@@ -11,25 +11,37 @@ namespace EpicCoders.Tests.Services;
 public class PostgresAccountTypeConverterTests : IAsyncLifetime
 {
     private AppDbContext db = null!;
+    private bool enabled;
 
     public async Task InitializeAsync()
     {
-        var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(PostgresFactAttribute.ConnectionStringVariable) ?? "")
+        var variable = Environment.GetEnvironmentVariable(PostgresFactAttribute.ConnectionStringVariable);
+        enabled = !string.IsNullOrWhiteSpace(variable);
+        var connection = new NpgsqlConnectionStringBuilder(variable ?? "")
         {
             Database = $"epic_coders_test_{Guid.NewGuid():N}",
             Pooling = false
         };
         var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection.ConnectionString).Options;
         db = new AppDbContext(options);
-        if (Environment.GetEnvironmentVariable(PostgresFactAttribute.ConnectionStringVariable) is { Length: > 0 })
+        if (enabled)
         {
-            await db.Database.MigrateAsync();
+            try
+            {
+                await db.Database.MigrateAsync();
+            }
+            catch
+            {
+                await db.Database.EnsureDeletedAsync();
+                await db.DisposeAsync();
+                throw;
+            }
         }
     }
 
     public async Task DisposeAsync()
     {
-        if (Environment.GetEnvironmentVariable(PostgresFactAttribute.ConnectionStringVariable) is { Length: > 0 })
+        if (enabled)
         {
             await db.Database.EnsureDeletedAsync();
         }

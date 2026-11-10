@@ -49,7 +49,8 @@ public class ApiDocumentationTests
     [InlineData(SwaggerUiPath)]
     public async Task OutsideDevelopment_AnswersNotFound(string path)
     {
-        using var factory = AuthTestFactory.Create()
+        using var baseFactory = AuthTestFactory.Create();
+        using var factory = baseFactory
             .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
         using var client = AuthTestFactory.CreateClient(factory);
         await AuthTestFactory.CompleteLoginAsync(client);
@@ -57,5 +58,20 @@ public class ApiDocumentationTests
         var response = await client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(DocumentPath)]
+    [InlineData(SwaggerUiPath)]
+    public async Task OutsideDevelopment_WithoutSession_AnswersUnauthorized(string path)
+    {
+        using var baseFactory = AuthTestFactory.Create();
+        using var factory = baseFactory
+            .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = AuthTestFactory.CreateClient(factory);
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

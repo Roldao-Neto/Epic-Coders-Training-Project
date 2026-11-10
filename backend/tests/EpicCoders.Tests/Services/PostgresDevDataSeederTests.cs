@@ -29,7 +29,16 @@ public class PostgresDevDataSeederTests : IAsyncLifetime
         db = NewContext();
         if (enabled)
         {
-            await db.Database.MigrateAsync();
+            try
+            {
+                await db.Database.MigrateAsync();
+            }
+            catch
+            {
+                await db.Database.EnsureDeletedAsync();
+                await db.DisposeAsync();
+                throw;
+            }
         }
     }
 

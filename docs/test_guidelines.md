@@ -4,19 +4,30 @@
 
 - Manual endpoint checks live in the Bruno collection under `bruno/`; automated tests never call real external services (GitHub).
 
+## Release Gate
+
+`scripts/release-gate.sh [--bruno]` stops at the first failing stage and needs Docker:
+
+1. `postgres_db` up and healthy.
+2. Build of the backend and the test project, warnings as errors.
+3. Full suite with the Postgres tests (`EPIC_CODERS_TEST_POSTGRES` built from `.env` unless already set).
+4. No leftover `epic_coders_test_*` databases.
+5. `--bruno` only: whole Bruno collection against `BACKEND_URL` (default `http://localhost:${BACKEND_PORT:-5254}`), which must already be running (the gate only waits for `/health`) and needs `npx` (Node.js). Anonymous unless `BRUNO_SESSION_COOKIE` / `BRUNO_ADMIN_SESSION_COOKIE` are set; with cookies the session flows write to the dev database.
+
 ## xUnit
 
 Tests live in `backend/tests/EpicCoders.Tests`; no database or GitHub credentials are needed. `AuthTestFactory` holds the fake-GitHub setup, `CompleteLoginAsync` and the admin login; `TestAccounts` and `TestContent` seed accounts and content.
 
-- Auth: `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `login` challenge, the `callback` round-trip (provisioning, session cookie, `Role` claim `user` / `admin`, `502` on failure), `me` / `logout` (`401` without cookie, `204` and revoked session even on cookie replay), admin-email provisioning (new listed email, promotion eligibility, `InMemoryAccountTypeConverter` fake) and `AdminOptionsTests` (list parsing, startup validation).
+- Auth: `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `login` challenge, the `callback` round-trip (provisioning, session cookie, `Role` claim `user` / `admin`, callback failures as `ProblemDetails`: `502` with a generic detail, deactivated account `403`), `me` / `logout` (`401` without cookie, `204` and revoked session even on cookie replay), admin-email provisioning (new listed email, promotion eligibility, `InMemoryAccountTypeConverter` fake) and `AdminOptionsTests` (list parsing, startup validation).
 - Postgres (`PostgresAccountTypeConverterTests`, `[PostgresFact]`): skipped unless `EPIC_CODERS_TEST_POSTGRES` is set; each test uses a throwaway `epic_coders_test_<guid>` database. Run with `EPIC_CODERS_TEST_POSTGRES='Host=localhost;Port=5432;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>' dotnet test tests/EpicCoders.Tests --filter PostgresAccountTypeConverterTests`. `PostgresDevDataSeederTests` follows the same pattern (pre-existing rows untouched, counts, idempotent second run, collision).
 - Dev seed data: `DevDataSeederTests` (InMemory: accounts, idempotency, collisions, roadmaps, videos, questions, teams, study groups, metrics, reactions, comments, video ban) and `DevDataStartupTests` (flag on in Development seeds, flag on in Production fails startup, flag off seeds nothing).
 - Protected routes: a test-only `ProbeController` checks the fallback policy, the `Admin` policy (`401` / `403` / `200`) and that a session of a deactivated account answers `401`.
-- Errors (`ErrorHandlingTests`): domain exception mapping, generic `500` without the exception message, database conflict `409`, problem bodies on `401` / `403` / unknown route.
-- API documentation (`ApiDocumentationTests`): anonymous document and UI in Development, `404` outside it with a session, `401` without one.
+- Errors (`ErrorHandlingTests`): domain exception mapping, generic `500` without the exception message, database conflict `409`, an unmapped domain exception answering `500` without a leak, problem bodies on `401` / `403` / unknown route / `405`.
+- API documentation (`ApiDocumentationTests`): anonymous document and UI in Development, `404` outside it with a session, `401` without one (both tested).
+- Route table (`EndpointAuthorizationTests`): every controller endpoint of the app answers `401` anonymously unless it is `[AllowAnonymous]`, every admin-policy endpoint answers `403` to a user, and the anonymous set is exactly `auth/login` and the two roadmap reads.
 - Health (`HealthCheckTests`): anonymous `GET /health` answers `200 Healthy`.
-- Teams (`TeamServiceTests`, `TeamsEndpointsTests`): creator = manager = first member, one team per user, admin refused, manager-only rename / disband / transfer, 3-member cap, leave, soft disband, metrics view.
-- Study groups (`StudyGroupServiceTests`, `StudyGroupsEndpointsTests`): same rules as teams without a group limit; members kept after disband.
+- Teams (`TeamServiceTests`, `TeamsEndpointsTests`): creator = manager = first member, one team per user, admin refused, manager-only rename / disband / transfer, 3-member cap, leave, soft disband, metrics view; HTTP: admin `403` on create / join, join `404` (unknown or disbanded) / `409` (already in a team).
+- Study groups (`StudyGroupServiceTests`, `StudyGroupsEndpointsTests`): same rules as teams without a group limit; members kept after disband; HTTP: admin `403`, join `404`.
 - Questions (`QuestionServiceTests`, `QuestionsEndpointsTests`): like / dislike toggle, attempts updating user / question / team metrics, solved / tried transitions, trimming, blank title, external / internal question and solution path rules, soft delete, author / admin ownership, configurable limits, `kind` / `authorId` list filters.
 - Videos (`VideoServiceTests`, `VideosEndpointsTests`): trimming, blank title, `http` / `https` URL, duration bounds, soft delete, reactions, attached questions, upload (pending for users, approved for admins, banned `403`, appended position), visibility of pending / rejected videos, author / admin writes, status reset on user edit, approve / reject (`409`), placement.
 - Roadmaps (`RoadmapServiceTests`, `RoadmapsEndpointsTests`): trimming, tree nesting, roots-only list, cycle and delete-parent `409`, anonymous access limited to open roadmaps (including hidden `parentId`), `position` ordering, pending videos hidden from other viewers, delete with videos `409`.
@@ -34,12 +45,12 @@ dotnet test tests/EpicCoders.Tests
 The `Local` environment targets `http://localhost:5254` (the backend `http` profile or the compose container, same behavior); `GitHub:ClientId` must be set beforehand (user-secrets for `dotnet run`, `.env` for the container).
 
 ```bash
-npm install -g @usebruno/cli
 cd bruno
-bru run auth --env Local
+npx --yes @usebruno/cli@4.3.0 run --env Local          # whole collection (recurses into folders)
+npx --yes @usebruno/cli@4.3.0 run auth --env Local     # one folder
 ```
 
-Each folder has a `bru run <folder> --env Local` run; secret vars come from `Local.bru` or the session cookies (see `bruno/auth/callback.md`). Requests branch on their precondition: the expected status changes (`401` / `404` / `400`) while a cookie or id var is empty.
+The pinned CLI is `@usebruno/cli@4.3.0` (`bru` from a global install works the same). Without cookies the whole collection is a green smoke test (every request takes its no-session branch). Each folder has its own run; secret vars come from `Local.bru` or the session cookies (see `bruno/auth/callback.md`). Requests branch on their precondition: the expected status changes (`401` / `404` / `400`) while a cookie or id var is empty.
 
 - `auth/`: `login` asserts the redirect to `github.com/login/oauth/authorize`; `me` and `logout` send `sessionCookie` and expect `200` / `204`, otherwise `401`.
 - `health/`: `health` asserts `200` and `Healthy`.

@@ -75,16 +75,16 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 - [x] Roadmaps: admin-controlled order of roadmaps and videos
 - [x] Moderation: admin edit/soft delete of any comment/video/question/roadmap; video-posting ban
 
-## 4. Hardening & Release Prep (current)
+## 4. Hardening & Release Prep
 
 - [x] Global error-handling middleware
 - [x] OpenAPI/Swagger UI
 - [x] Dockerize backend (`ConnectionStrings__Default` override, compose service)
 - [x] Admin emails config: accounts whose email is listed (`.env`) become admins at login
 - [x] Dev seed data
-- [ ] Full suite green (guidelines: `docs/test_guidelines.md`)
+- [x] Full suite green (guidelines: `docs/test_guidelines.md`)
 
-## 5. Frontend
+## 5. Frontend (current)
 
 Guidelines: `docs/frontend_guidelines.md`.
 

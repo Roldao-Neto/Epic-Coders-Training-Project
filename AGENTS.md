@@ -50,11 +50,17 @@ dotnet run --launch-profile http   # Swagger UI at http://localhost:5254/swagger
 Database__SeedOnStartup=true dotnet run --launch-profile http   # optional dev seed data
 ```
 
-Tests (either path):
+Tests (either path; both csproj files set `TreatWarningsAsErrors`):
 
 ```bash
 cd backend
 dotnet test tests/EpicCoders.Tests
+```
+
+Release gate:
+
+```bash
+scripts/release-gate.sh [--bruno]   # release gate: build (warnings as errors), full suite incl. Postgres, optional Bruno
 ```
 
 Verify the schema:

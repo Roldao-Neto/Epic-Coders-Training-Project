@@ -7,12 +7,13 @@ using backend.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 using SessionOptions = backend.Configuration.SessionOptions;
 
 namespace backend.Services;
 
-public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth) : OAuthEvents
+public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth, ILogger<GitHubOAuthEvents> logger) : OAuthEvents
 {
     public override async Task CreatingTicket(OAuthCreatingTicketContext context)
     {
@@ -41,11 +42,22 @@ public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth) : OAut
         context.HandleResponse();
     }
 
-    public override Task RemoteFailure(RemoteFailureContext context)
+    public override async Task RemoteFailure(RemoteFailureContext context)
     {
-        context.Response.StatusCode = StatusCodes.Status502BadGateway;
-        context.Response.ContentType = "text/plain; charset=utf-8";
+        logger.LogWarning(context.Failure, "GitHub authentication failed");
+
+        var (status, detail) = context.Failure is AccountDeactivatedException
+            ? (StatusCodes.Status403Forbidden, context.Failure.Message)
+            : (StatusCodes.Status502BadGateway, "GitHub authentication failed.");
+
+        context.Response.StatusCode = status;
         context.HandleResponse();
-        return context.Response.WriteAsync(context.Failure?.Message ?? "GitHub authentication failed.");
+
+        await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().TryWriteAsync(
+            new ProblemDetailsContext
+            {
+                HttpContext = context.HttpContext,
+                ProblemDetails = new ProblemDetails { Status = status, Detail = detail }
+            });
     }
 }

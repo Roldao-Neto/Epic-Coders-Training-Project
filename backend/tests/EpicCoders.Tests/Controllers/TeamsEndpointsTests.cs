@@ -254,6 +254,62 @@ public class TeamsEndpointsTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Create_ForAdmin_ReturnsForbidden()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var admin = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var response = await admin.PostAsJsonAsync("/api/teams", new TeamNameRequest("Epic"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_ForAdmin_ReturnsForbidden()
+    {
+        using var factory = AuthTestFactory.Create();
+        var teamId = await SeedTeamAsync(factory, "alice");
+        using var admin = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var response = await admin.PostAsync($"/api/teams/{teamId}/members", content: null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_UnknownOrDisbandedTeam_ReturnsNotFound()
+    {
+        using var factory = AuthTestFactory.Create();
+        var disbandedId = await SeedTeamAsync(factory, "alice");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Teams.FindAsync(disbandedId))!.DeletedWhen = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
+        using var client = await LoggedInClientAsync(factory);
+
+        var unknown = await client.PostAsync("/api/teams/999999/members", content: null);
+        var disbanded = await client.PostAsync($"/api/teams/{disbandedId}/members", content: null);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, disbanded.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_WhenAlreadyInTeam_ReturnsConflict()
+    {
+        using var factory = AuthTestFactory.Create();
+        var otherTeamId = await SeedTeamAsync(factory, "alice");
+        using var client = await LoggedInClientAsync(factory);
+        await CreateTeamAsync(client);
+
+        var response = await client.PostAsync($"/api/teams/{otherTeamId}/members", content: null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
     private static async Task<TeamResponse> CreateTeamAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync("/api/teams", new TeamNameRequest("Epic"));

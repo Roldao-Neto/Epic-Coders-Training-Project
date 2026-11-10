@@ -13,6 +13,8 @@ using Npgsql;
 
 namespace EpicCoders.Tests.Controllers;
 
+public class UnmappedDomainException(string message) : DomainException(message);
+
 [ApiController]
 [AllowAnonymous]
 [Route("api/test-errors")]
@@ -34,6 +36,9 @@ public class ErrorProbeController : ControllerBase
 
     [HttpGet("unexpected")]
     public IActionResult Unexpected() => throw new InvalidOperationException("secret internals");
+
+    [HttpGet("unmapped-domain")]
+    public IActionResult UnmappedDomain() => throw new UnmappedDomainException("secret internals");
 
     [HttpGet("unique-violation")]
     public IActionResult UniqueViolation() => throw new DbUpdateException("probe",
@@ -89,6 +94,22 @@ public class ErrorHandlingTests
         Assert.Equal("An unexpected error occurred.", body.RootElement.GetProperty("detail").GetString());
     }
 
+    [Fact]
+    public async Task UnmappedDomainException_ReturnsGenericProblemWithoutLeak()
+    {
+        using var factory = CreateFactory();
+        using var client = AuthTestFactory.CreateClient(factory);
+
+        var response = await client.GetAsync("/api/test-errors/unmapped-domain");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var raw = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("secret internals", raw);
+        using var body = JsonDocument.Parse(raw);
+        Assert.Equal(500, body.RootElement.GetProperty("status").GetInt32());
+    }
+
     [Theory]
     [InlineData("unique-violation")]
     [InlineData("concurrency")]
@@ -138,6 +159,18 @@ public class ErrorHandlingTests
         var response = await client.GetAsync("/api/does-not-exist");
 
         await AssertProblemAsync(response, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task WrongMethod_ReturnsMethodNotAllowedProblem()
+    {
+        using var factory = CreateFactory();
+        using var client = AuthTestFactory.CreateClient(factory);
+        await AuthTestFactory.CompleteLoginAsync(client);
+
+        var response = await client.DeleteAsync("/api/teams");
+
+        await AssertProblemAsync(response, HttpStatusCode.MethodNotAllowed);
     }
 
     [Fact]

@@ -312,7 +312,7 @@ public class RoadmapServiceTests
         Assert.DoesNotContain(pending.Id, await VideoIdsAsync(service, roadmap.Id, Member));
         Assert.DoesNotContain(pending.Id, await VideoIdsAsync(service, roadmap.Id, Viewer.Anonymous));
         Assert.Contains(pending.Id, await VideoIdsAsync(service, roadmap.Id, authorViewer));
-        var adminVideo = Assert.Single((await VideosAsync(service, roadmap.Id, Admin)).Where(video => video.Id == pending.Id));
+        var adminVideo = Assert.Single(await VideosAsync(service, roadmap.Id, Admin), video => video.Id == pending.Id);
         Assert.Equal(VideoStatus.Pending, adminVideo.Status);
         Assert.Equal(author.Id, adminVideo.AuthorId);
     }
