@@ -18,6 +18,7 @@
 - `GitHub:ClientId` and `GitHub:ClientSecret` are never committed. Locally set them with `dotnet user-secrets set "GitHub:ClientId" <value>` (same for `ClientSecret`); deployments use the `GitHub__ClientId` / `GitHub__ClientSecret` environment variables; the container reads `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` from `.env`.
 - `GitHub:CallbackPath` is `/api/auth/callback` and must match the callback URL registered in the GitHub OAuth app.
 - `QuestionLimits:TitleMaxLength` (default `200`) and `QuestionLimits:PathMaxLength` (default `2048`) are placeholders pending the BOCA values; env vars `QuestionLimits__TitleMaxLength` / `QuestionLimits__PathMaxLength` (`.env`: `QUESTION_TITLE_MAX_LENGTH` / `QUESTION_PATH_MAX_LENGTH`, passed by `compose.yaml`).
+- `Admin:Emails` (default empty) is a comma-separated list of GitHub emails, trimmed and matched case-insensitively, validated on startup; env var `Admin__Emails` (`.env`: `ADMIN_EMAILS`, passed by `compose.yaml`).
 - `Database:MigrateOnStartup` (default `false`) applies pending migrations at startup; `compose.yaml` sets it `true`.
 - `ConnectionStrings:Default`: `appsettings.Development.json` targets `localhost` for `dotnet run`; the container gets `ConnectionStrings__Default` pointing at `postgres_db` from `compose.yaml`.
 
@@ -33,8 +34,8 @@
 - `GitHubOptions` (`backend/Configuration/GitHubOptions.cs`) binds the `GitHub` section and fails startup when `ClientId` or `ClientSecret` is missing.
 - The scheme handles `GitHub:CallbackPath`; `GitHubOAuthEvents` (`backend/Services/GitHubOAuthEvents.cs`) provisions the account, maps the claims (`NameIdentifier` = account id, `Name` = account username, `Email` = account email, `Role` = `user` or `admin` per the account type (`backend/Authorization/Roles.cs`), `urn:github:id` = GitHub id, `urn:github:name` = profile name), signs the principal into `Session` with `IsPersistent = true` and answers 302 to `/api/auth/me`; a remote failure answers `502` with the error message.
 - `GitHubUserClient` (`backend/Services/GitHubUserClient.cs`) reads `/user` and falls back to the primary verified `/user/emails` entry.
-- Accounts are matched by `Email`: an existing account only gets `LastLogin` refreshed; a new one is created as `User` (never `Admin`) with a fresh `Metric`; a username collision gets a numeric suffix.
-- Admin accounts exist only by manually updating `Accounts.AccountType` to `admin` in the database for the MVP; no endpoint or flow grants the role. The role lives in the stored session ticket, so a change takes effect at the next login.
+- Accounts are matched by `Email`: an existing account only gets `LastLogin` refreshed; a new one is created as `Admin` when its email is in `Admin:Emails`, otherwise as `User` with a fresh `Metric`; a username collision gets a numeric suffix.
+- A listed existing `User` without team or study-group links (disbanded included) is converted at login by `PostgresAccountTypeConverter` (`backend/Services/AccountTypeConverter.cs`): it deletes its `Metrics`, likes / dislikes and solved / tried rows and clears `VideoBannedWhen`, keeping its authored content. A listed user with such links stays `User` and a warning is logged. Removing an email never demotes (manual SQL edit of `Accounts.AccountType`). The role is fixed in the session at login: changes apply at the next login and other open sessions keep their old role until then.
 - Accounts with `DeletedWhen` set are refused.
 - Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect, `auth/callback.md` covers the session cookie, and `auth/me` / `auth/logout` send the `sessionCookie` secret env var and assert `200` / `204` with it, `401` without a redirect when it is empty.
 

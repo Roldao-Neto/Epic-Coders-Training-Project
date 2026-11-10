@@ -5,13 +5,16 @@ using backend.Authorization;
 using backend.Configuration;
 using backend.Data;
 using backend.Models;
+using backend.Services;
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EpicCoders.Tests.Controllers;
 
@@ -81,6 +84,43 @@ public class AuthCallbackTests
         using var verificationScope = factory.Services.CreateScope();
         var account = Assert.Single(verificationScope.ServiceProvider.GetRequiredService<AppDbContext>().Set<Account>());
         Assert.IsType<Admin>(account);
+    }
+
+    [Fact]
+    public async Task Callback_ListedEmailGetsAdminRole()
+    {
+        using var factory = AuthTestFactory.Create()
+            .WithWebHostBuilder(b => b.UseSetting("Admin:Emails", "OCTOCAT@example.com"));
+        using var client = AuthTestFactory.CreateClient(factory);
+
+        var setCookies = await AuthTestFactory.CompleteLoginAsync(client);
+        var principal = await AuthenticateSessionAsync(factory, setCookies);
+
+        Assert.Equal(Roles.Admin, Assert.Single(principal.FindAll(ClaimTypes.Role)).Value);
+        using var scope = factory.Services.CreateScope();
+        Assert.Single(scope.ServiceProvider.GetRequiredService<AppDbContext>().Admins);
+    }
+
+    [Fact]
+    public async Task Callback_ListedExistingUserIsPromoted()
+    {
+        using var factory = AuthTestFactory.Create(services =>
+        {
+            services.RemoveAll<IAccountTypeConverter>();
+            services.AddScoped<IAccountTypeConverter, InMemoryAccountTypeConverter>();
+        }).WithWebHostBuilder(b => b.UseSetting("Admin:Emails", "OCTOCAT@example.com"));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            await TestAccounts.AddUserAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), "octocat");
+        }
+
+        using var client = AuthTestFactory.CreateClient(factory);
+
+        var setCookies = await AuthTestFactory.CompleteLoginAsync(client);
+        var principal = await AuthenticateSessionAsync(factory, setCookies);
+
+        Assert.Equal(Roles.Admin, Assert.Single(principal.FindAll(ClaimTypes.Role)).Value);
     }
 
     [Fact]

@@ -25,6 +25,7 @@ builder.Services.AddScoped<CommentService>();
 builder.Services.AddScoped<UserProfileService>();
 builder.Services.AddScoped<UserModerationService>();
 builder.Services.AddQuestionLimits(builder.Configuration);
+builder.Services.AddAdminAccounts(builder.Configuration);
 builder.Services.AddGitHubAuthentication(builder.Configuration);
 builder.Services.AddSessionAuthentication();
 builder.Services.AddAuthorizationPolicies();

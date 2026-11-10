@@ -8,7 +8,8 @@
 
 Tests live in `backend/tests/EpicCoders.Tests`; no database or GitHub credentials are needed. `AuthTestFactory` holds the fake-GitHub setup, `CompleteLoginAsync` and the admin login; `TestAccounts` and `TestContent` seed accounts and content.
 
-- Auth: `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `login` challenge, the `callback` round-trip (provisioning, session cookie, `Role` claim `user` / `admin`, `502` on failure), `me` / `logout` (`401` without cookie, `204` and revoked session even on cookie replay).
+- Auth: `AuthService` provisioning (EF InMemory), `GitHubUserClient` (fake HTTP handler), the `login` challenge, the `callback` round-trip (provisioning, session cookie, `Role` claim `user` / `admin`, `502` on failure), `me` / `logout` (`401` without cookie, `204` and revoked session even on cookie replay), admin-email provisioning (new listed email, promotion eligibility, `InMemoryAccountTypeConverter` fake) and `AdminOptionsTests` (list parsing, startup validation).
+- Postgres (`PostgresAccountTypeConverterTests`, `[PostgresFact]`): skipped unless `EPIC_CODERS_TEST_POSTGRES` is set; each test uses a throwaway `epic_coders_test_<guid>` database. Run with `EPIC_CODERS_TEST_POSTGRES='Host=localhost;Port=5432;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>' dotnet test tests/EpicCoders.Tests --filter PostgresAccountTypeConverterTests`.
 - Protected routes: a test-only `ProbeController` checks the fallback policy, the `Admin` policy (`401` / `403` / `200`) and that a session of a deactivated account answers `401`.
 - Errors (`ErrorHandlingTests`): domain exception mapping, generic `500` without the exception message, database conflict `409`, problem bodies on `401` / `403` / unknown route.
 - API documentation (`ApiDocumentationTests`): anonymous document and UI in Development, `404` outside it with a session, `401` without one.
