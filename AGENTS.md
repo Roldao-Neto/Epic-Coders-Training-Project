@@ -34,6 +34,7 @@ Full stack (Docker):
 ```bash
 docker compose up -d --build         # postgres_db + backend on http://localhost:5254, migrations applied on startup
 docker compose ps                    # wait for healthy
+SEED_DEV_DATA=true docker compose up -d --build   # optional dev seed data (Development only, idempotent)
 ```
 
 Local `dotnet run`:
@@ -46,6 +47,7 @@ cd backend
 ASPNETCORE_ENVIRONMENT=Development dotnet ef database update   # apply migrations
 dotnet build
 dotnet run --launch-profile http   # Swagger UI at http://localhost:5254/swagger
+Database__SeedOnStartup=true dotnet run --launch-profile http   # optional dev seed data
 ```
 
 Tests (either path):

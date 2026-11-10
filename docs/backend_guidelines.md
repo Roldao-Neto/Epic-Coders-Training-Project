@@ -20,6 +20,7 @@
 - `QuestionLimits:TitleMaxLength` (default `200`) and `QuestionLimits:PathMaxLength` (default `2048`) are placeholders pending the BOCA values; env vars `QuestionLimits__TitleMaxLength` / `QuestionLimits__PathMaxLength` (`.env`: `QUESTION_TITLE_MAX_LENGTH` / `QUESTION_PATH_MAX_LENGTH`, passed by `compose.yaml`).
 - `Admin:Emails` (default empty) is a comma-separated list of GitHub emails, trimmed and matched case-insensitively, validated on startup; env var `Admin__Emails` (`.env`: `ADMIN_EMAILS`, passed by `compose.yaml`).
 - `Database:MigrateOnStartup` (default `false`) applies pending migrations at startup; `compose.yaml` sets it `true`.
+- `Database:SeedOnStartup` (default `false`) creates the dev seed data after migrations; Development only, startup fails otherwise. Env var `Database__SeedOnStartup` (`.env`: `SEED_DEV_DATA`, passed by `compose.yaml`).
 - `ConnectionStrings:Default`: `appsettings.Development.json` targets `localhost` for `dotnet run`; the container gets `ConnectionStrings__Default` pointing at `postgres_db` from `compose.yaml`.
 
 ## Authentication
@@ -64,6 +65,23 @@ Bodiless error statuses (`401`, `403`, unknown route `404`, `405`) get a `Proble
 - `GET /health` checks the database.
 - `init: true` makes startup failures (database unreachable, empty GitHub credentials) exit the container, so `restart: unless-stopped` retries it.
 - Harmless startup log noise: the data-protection warnings, an Npgsql `libgssapi_krb5.so.2` probe, and one failed `__EFMigrationsHistory` probe on an empty database.
+
+## Dev Seed Data
+
+`DevDataSeeder` (`backend/Data/Seeding/`, constants in `DevSeedData`) creates the accounts `seed-admin` and `seed-ana`, `seed-beatriz`, `seed-carla`, `seed-diego`, `seed-eva` (`@seed.invalid`, cannot log in) and the content through the domain services, in one transaction. Content references only seeded accounts.
+
+- Skipped when `seed-admin@seed.invalid` exists; skipped with a warning when any seed username or `@seed.invalid` email exists without it. Existing rows are never modified.
+- Roadmaps: open, closed and nested (`Grafos` with two children).
+- Videos: approved, pending, rejected and soft-deleted.
+- Questions: internal, external, linked to videos and soft-deleted.
+- Teams: `Os Recursivos` has a free slot, `Bit a Bit` is full.
+- Study groups: `Grupo de Grafos` and a disbanded `Grupo Antigo`.
+- Attempts with metrics consistent with them, question and video reactions.
+- Comments: threaded (depth 2) and one deleted with a reply.
+- `seed-eva` is banned from uploading videos.
+- Ids for Bruno come from the `Dev seed data created` log line, or later from `docker compose exec postgres_db psql -U epic -d epic_coders -c 'select "Id", "Title" from "Roadmaps"'` (same for `"Videos"`, `"Teams"`, `"StudyGroups"`, `"Accounts"`).
+- Two instances seeding at once is safe: the second fails on the unique account index, rolls back, and sees `AlreadySeeded` after restart.
+- Removing seed data is manual SQL.
 
 ## Teams
 

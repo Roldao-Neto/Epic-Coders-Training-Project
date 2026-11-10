@@ -81,7 +81,7 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 - [x] OpenAPI/Swagger UI
 - [x] Dockerize backend (`ConnectionStrings__Default` override, compose service)
 - [x] Admin emails config: accounts whose email is listed (`.env`) become admins at login
-- [ ] Dev seed data
+- [x] Dev seed data
 - [ ] Full suite green (guidelines: `docs/test_guidelines.md`)
 
 ## 5. Frontend
