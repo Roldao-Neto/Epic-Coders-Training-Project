@@ -23,7 +23,8 @@ public class HealthCheckTests
     [Fact]
     public async Task MigrateOnStartupDisabled_StartsWithoutMigrating()
     {
-        using var factory = AuthTestFactory.Create()
+        using var baseFactory = AuthTestFactory.Create();
+        using var factory = baseFactory
             .WithWebHostBuilder(builder => builder.UseSetting("Database:MigrateOnStartup", "false"));
         using var client = AuthTestFactory.CreateClient(factory);
 

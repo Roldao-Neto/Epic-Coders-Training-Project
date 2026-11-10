@@ -29,7 +29,7 @@ dotnet test tests/EpicCoders.Tests
 
 ## Bruno
 
-The `Local` environment targets `http://localhost:5254` (the backend `http` profile or the compose container, same behavior); `GitHub:ClientId` must be set with user-secrets beforehand.
+The `Local` environment targets `http://localhost:5254` (the backend `http` profile or the compose container, same behavior); `GitHub:ClientId` must be set beforehand (user-secrets for `dotnet run`, `.env` for the container).
 
 ```bash
 npm install -g @usebruno/cli

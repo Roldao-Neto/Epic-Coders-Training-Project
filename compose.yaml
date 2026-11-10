@@ -21,6 +21,7 @@ services:
     build: ./backend
     container_name: backend
     restart: unless-stopped
+    init: true
     ports:
       - "${BACKEND_PORT:-5254}:8080"
     volumes:

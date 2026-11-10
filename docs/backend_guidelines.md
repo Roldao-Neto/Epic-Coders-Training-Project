@@ -61,6 +61,8 @@ Bodiless error statuses (`401`, `403`, unknown route `404`, `405`) get a `Proble
 - Migrations are applied on startup.
 - The `backend_keys` volume keeps the data-protection keys so sessions survive container recreation.
 - `GET /health` checks the database.
+- `init: true` makes startup failures (database unreachable, empty GitHub credentials) exit the container, so `restart: unless-stopped` retries it.
+- Harmless startup log noise: the data-protection warnings, an Npgsql `libgssapi_krb5.so.2` probe, and one failed `__EFMigrationsHistory` probe on an empty database.
 
 ## Teams
 

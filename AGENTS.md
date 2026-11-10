@@ -27,17 +27,31 @@ System admin priviledges have not been decided just yet. The goal is to be the s
 
 ## Build and Test Commands
 
-Ensure `.env` is correctly set and run:
+Ensure `.env` is correctly set. Both paths use port 5254, so run one at a time.
+
+Full stack (Docker):
 
 ```bash
 docker compose up -d --build         # postgres_db + backend on http://localhost:5254, migrations applied on startup
-docker compose up -d postgres_db     # local dotnet run path: database only
+docker compose ps                    # wait for healthy
+```
+
+Local `dotnet run`:
+
+```bash
+docker compose up -d postgres_db     # database only
 docker compose ps                    # wait for postgres_db: healthy
 
 cd backend
 ASPNETCORE_ENVIRONMENT=Development dotnet ef database update   # apply migrations
 dotnet build
 dotnet run --launch-profile http   # Swagger UI at http://localhost:5254/swagger
+```
+
+Tests (either path):
+
+```bash
+cd backend
 dotnet test tests/EpicCoders.Tests
 ```
 
