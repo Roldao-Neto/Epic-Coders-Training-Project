@@ -96,4 +96,26 @@ public class AuthSessionEndpointsTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
     }
+
+    [Fact]
+    public async Task Logout_ReplayedSessionCookieIsRejected()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var client = AuthTestFactory.CreateClient(factory);
+        var setCookies = await AuthTestFactory.CompleteLoginAsync(client);
+
+        var sessionCookie = Assert.Single(
+            setCookies,
+            cookie => cookie.StartsWith($"{SessionOptions.CookieName}=", StringComparison.Ordinal));
+        var cookieValue = sessionCookie[(SessionOptions.CookieName.Length + 1)..sessionCookie.IndexOf(';')];
+
+        var logout = await client.PostAsync("/api/auth/logout", content: null);
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+
+        client.DefaultRequestHeaders.Add("Cookie", $"{SessionOptions.CookieName}={cookieValue}");
+        var replay = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
+    }
 }

@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Video> Videos { get; set; }
     public DbSet<Roadmap> Roadmaps { get; set; }
     public DbSet<Comment> Comments { get; set; }
+    public DbSet<SessionTicket> SessionTickets { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }

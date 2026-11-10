@@ -6,6 +6,7 @@ using backend.Models;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OAuth;
+using Microsoft.AspNetCore.Http;
 
 using SessionOptions = backend.Configuration.SessionOptions;
 
@@ -36,14 +37,15 @@ public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth) : OAut
             IsPersistent = true
         });
 
-        context.Response.Redirect("/");
+        context.Response.Redirect("/api/auth/me");
         context.HandleResponse();
     }
 
     public override Task RemoteFailure(RemoteFailureContext context)
     {
-        context.Response.Redirect("/");
+        context.Response.StatusCode = StatusCodes.Status502BadGateway;
+        context.Response.ContentType = "text/plain; charset=utf-8";
         context.HandleResponse();
-        return Task.CompletedTask;
+        return context.Response.WriteAsync(context.Failure?.Message ?? "GitHub authentication failed.");
     }
 }

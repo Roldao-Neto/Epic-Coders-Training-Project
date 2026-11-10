@@ -333,6 +333,28 @@ namespace backend.Migrations
                     b.ToTable("Roadmaps");
                 });
 
+            modelBuilder.Entity("backend.Models.SessionTicket", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("IssuedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Value")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("ExpiresUtc");
+
+                    b.ToTable("SessionTickets");
+                });
+
             modelBuilder.Entity("backend.Models.StudyGroup", b =>
                 {
                     b.Property<int>("Id")

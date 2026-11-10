@@ -46,6 +46,8 @@ public static class AuthenticationExtensions
 
     public static IServiceCollection AddSessionAuthentication(this IServiceCollection services)
     {
+        services.AddSingleton<SessionTicketStore>();
+
         services.AddAuthentication(SessionOptions.Scheme)
             .AddCookie(SessionOptions.Scheme, options =>
             {
@@ -67,6 +69,9 @@ public static class AuthenticationExtensions
                     }
                 };
             });
+
+        services.AddOptions<CookieAuthenticationOptions>(SessionOptions.Scheme)
+            .Configure<SessionTicketStore>((options, store) => options.SessionStore = store);
 
         return services;
     }

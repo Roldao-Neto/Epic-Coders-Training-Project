@@ -29,7 +29,7 @@ public class AuthCallbackTests
         var callback = await client.GetAsync($"/api/auth/callback?code=test-code&state={Uri.EscapeDataString(state)}");
 
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        Assert.Equal("/", Assert.Single(callback.Headers.GetValues("Location")));
+        Assert.Equal("/api/auth/me", Assert.Single(callback.Headers.GetValues("Location")));
 
         var sessionCookie = Assert.Single(
             callback.Headers.GetValues("Set-Cookie"),
@@ -81,6 +81,17 @@ public class AuthCallbackTests
         using var verificationScope = factory.Services.CreateScope();
         var account = Assert.Single(verificationScope.ServiceProvider.GetRequiredService<AppDbContext>().Set<Account>());
         Assert.IsType<Admin>(account);
+    }
+
+    [Fact]
+    public async Task Callback_FailureReturnsErrorDetails()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var client = AuthTestFactory.CreateClient(factory);
+
+        var response = await client.GetAsync("/api/auth/callback?code=x&state=invalid-state");
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
     }
 
     private static async Task<ClaimsPrincipal> AuthenticateSessionAsync(
