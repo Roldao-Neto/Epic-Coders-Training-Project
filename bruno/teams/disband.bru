@@ -1,0 +1,35 @@
+meta {
+  name: disband
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{host}}/api/teams/{{teamId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 204 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 204 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Soft-disbands the team {{teamId}} and frees its members; manager only (403 otherwise).
+  A following get answers 404.
+}

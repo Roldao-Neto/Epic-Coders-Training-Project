@@ -1,3 +1,4 @@
+using backend.Controllers;
 using backend.Data;
 using backend.Extensions;
 using backend.Services;
@@ -8,10 +9,11 @@ AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultSch
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<DomainExceptionFilter>());
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<TeamService>();
 builder.Services.AddGitHubAuthentication(builder.Configuration);
 builder.Services.AddSessionAuthentication();
 builder.Services.AddAuthorizationPolicies();

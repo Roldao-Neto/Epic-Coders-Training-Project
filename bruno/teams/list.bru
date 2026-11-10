@@ -1,0 +1,42 @@
+meta {
+  name: list
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{host}}/api/teams
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 200 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("does not list the disbanded team", function () {
+      const ids = res.getBody().map((team) => team.id);
+      expect(ids).to.not.include(Number(bru.getVar("teamId")));
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Lists the active teams. Runs after disband, so teamId must be absent.
+  The disbanded row still exists in the database (soft delete); check it with SQL, not the API.
+}

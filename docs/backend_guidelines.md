@@ -35,6 +35,33 @@
 - Accounts with `DeletedWhen` set are refused.
 - Manual checks live in the Bruno collection under `bruno/`; `auth/login` asserts the GitHub challenge redirect, `auth/callback.md` covers the session cookie, and `auth/me` / `auth/logout` send the `sessionCookie` secret env var and assert `200` / `204` with it, `401` without a redirect when it is empty.
 
+## Errors
+
+Services throw the domain exceptions in `backend/Services/DomainExceptions.cs`; `DomainExceptionFilter` (`backend/Controllers/`) answers them as `ProblemDetails`: `InvalidInputException` → `400`, `ForbiddenException` → `403`, `NotFoundException` → `404`, `ConflictException` → `409`. Request DTO validation (`[Required]`, `[MaxLength]`) answers `400` before the service runs. Controllers read the caller id with `User.GetAccountId()` (`backend/Authorization/ClaimsPrincipalExtensions.cs`).
+
+## Teams
+
+`TeamsController` → `TeamService`. Bodies use `TeamNameRequest` (`name`, max 64 characters); responses use `TeamResponse` (`id`, `name`, `creationDate`, `creatorId`, `managerId`, `members[]` of `id` / `username`).
+
+| Endpoint | Success | Rules |
+| --- | --- | --- |
+| `POST /api/teams` | `201` + `Location` | caller becomes creator, manager and first member; `409` if already in a team |
+| `GET /api/teams` | `200` | active teams, ordered by id |
+| `GET /api/teams/{id}` | `200` | `404` if missing or disbanded |
+| `PUT /api/teams/{id}` | `200` | rename; manager only |
+| `DELETE /api/teams/{id}` | `204` | soft disband (`DeletedWhen`), members freed; manager only |
+| `PUT /api/teams/{id}/manager` | `200` | body `ManagerTransferRequest` (`userId`); manager only; `409` if the target is not a member or is the caller |
+| `POST /api/teams/{id}/members` | `200` | caller joins; `409` if already in a team or the team has `TeamService.MaxMembers` (3) |
+| `DELETE /api/teams/{id}/members/me` | `204` | caller leaves; `409` if not a member or the manager |
+
+- Only `User` accounts belong to teams; an `Admin` caller gets `403`.
+- Names are trimmed; blank names answer `400`.
+- Joining is open: any user without a team may join any active team with a free slot.
+- The manager cannot leave; transfer management or disband first.
+- Known limit: concurrent joins can exceed the cap (no row lock yet, phase 4).
+- `Creator` never changes; only `Manager` moves.
+- A disbanded team keeps its row, `Creator` and `Manager`; members' `TeamId` is cleared so they can join another team.
+
 ## Schema Conventions
 
 Configurations live in `backend/Data/Configurations/`, one per entity, applied by `AppDbContext` via `ApplyConfigurationsFromAssembly`. Every relationship is declared exactly once with a named shadow FK (`<Navigation>Id`); nothing relies on EF conventions.

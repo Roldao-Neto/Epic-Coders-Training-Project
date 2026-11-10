@@ -1,0 +1,55 @@
+meta {
+  name: create
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/api/teams
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+body:json {
+  {
+    "name": "Epic Team"
+  }
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  if (res.getStatus() === 201) {
+    bru.setVar("teamId", res.getBody().id);
+  }
+
+  test("answers 201 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 201 : 401);
+  });
+
+  if (hasSession) {
+    test("returns the team with the caller as creator, manager and only member", function () {
+      const team = res.getBody();
+      expect(team.creatorId).to.equal(team.managerId);
+      expect(team.members).to.have.length(1);
+      expect(res.getHeader("Location")).to.include(`/api/teams/${team.id}`);
+    });
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Creates a team: the caller becomes creator, manager and first member.
+  Stores the new id in the runtime var teamId used by the other team requests.
+  409 when the caller already belongs to a team; 400 for a blank name or one over 64 characters.
+}

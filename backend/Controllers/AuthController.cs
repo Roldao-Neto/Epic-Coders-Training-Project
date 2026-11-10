@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Security.Claims;
 
+using backend.Authorization;
 using backend.Configuration;
 using backend.Contracts;
 
@@ -22,7 +22,7 @@ public class AuthController : ControllerBase
 
     [HttpGet("me")]
     public ActionResult<MeResponse> Me() => new MeResponse(
-        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!, CultureInfo.InvariantCulture),
+        User.GetAccountId(),
         User.FindFirstValue(ClaimTypes.Name)!,
         User.FindFirstValue(ClaimTypes.Email)!,
         User.FindFirstValue(ClaimTypes.Role)!,

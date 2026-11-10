@@ -27,15 +27,15 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 
 ### Teams
 
-- [ ] Create (creator = manager = first member), update, disband (soft)
-- [ ] Join/leave, max 3 members enforced
-- [ ] Manager transfer
+- [x] Create (creator = manager = first member), update, disband (soft)
+- [x] Join/leave, max 3 members enforced
+- [x] Manager transfer
 
 ### Study Groups
 
 - [ ] Create, update, disband (soft)
 - [ ] Join/leave (many-to-many)
-- [ ] Manager transfer
+- [x] Manager transfer
 
 ### Questions
 

@@ -1,0 +1,35 @@
+meta {
+  name: leave
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{host}}/api/teams/{{otherTeamId}}/members/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{sessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("sessionCookie"));
+
+  test("answers 204 with a session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 204 : 401);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Leaves the team otherTeamId. 409 when the caller is not a member or is its manager
+  (transfer management or disband instead).
+}
