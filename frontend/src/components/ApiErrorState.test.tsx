@@ -46,3 +46,13 @@ test('a non-API error shows the generic error without detail', () => {
   expect(container.querySelector('.ec-apierr')).toBeNull()
   expect(screen.queryByRole('button')).toBeNull()
 })
+
+test('a custom title replaces the generic error title', () => {
+  renderWithProviders(<ApiErrorState error={new ApiError(500, 'Internal Server Error', null)} title="Sem questões" />)
+  expect(screen.getByRole('heading', { name: 'Sem questões' })).toBeInTheDocument()
+})
+
+test.each([401, 403, 404, 500])('%i forwards the heading level', (status) => {
+  renderWithProviders(<ApiErrorState error={new ApiError(status, 'Error', null)} headingLevel={1} />)
+  expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+})

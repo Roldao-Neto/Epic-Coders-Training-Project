@@ -46,3 +46,17 @@ test('session expired signs in and returns to the current page', () => {
   expect(signIn).toHaveClass('ec-btn', 'ec-btn--primary')
   expect(signIn).toHaveAttribute('href', `/api/auth/login?returnUrl=${encodeURIComponent('/questoes?filtro=video')}`)
 })
+
+test('upload blocked is a danger state with the ban icon and a link back to the roadmaps', () => {
+  const { container } = renderWithProviders(<PageState variant="uploadBlocked" />)
+  expect(container.querySelector('section')).toHaveClass('ec-state', 'ec-b-danger')
+  expect(container.querySelector('.ec-eyebrow')).toHaveTextContent(ptBR.states.uploadBlocked.code)
+  expect(screen.getByRole('heading', { level: 2, name: ptBR.states.uploadBlocked.title })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: ptBR.states.uploadBlocked.action })).toHaveAttribute('href', '/trilhas')
+})
+
+test('a full-page state renders its heading as the page h1', () => {
+  const { container } = renderWithProviders(<PageState headingLevel={1} variant="notFound" />)
+  expect(screen.getByRole('heading', { level: 1, name: ptBR.states.notFound.title })).toHaveClass('ec-h2')
+  expect(container.querySelector('h2')).toBeNull()
+})

@@ -15,6 +15,7 @@ import {
   CommunityMembers,
   type CommunityActionsConfig,
 } from '@/components/CommunityDetail'
+import { profilePathFor } from '@/components/paths'
 import { ptBR } from '@/i18n/pt-BR'
 
 const labels = ptBR.groups
@@ -56,7 +57,11 @@ export function StudyGroupDetailPage() {
               }
               actions={<CommunityActions community={group} session={session} config={groupActionsConfig} canJoin />}
             />
-            <CommunityMembers community={group} countLabel={memberCount} />
+            <CommunityMembers
+              community={group}
+              countLabel={memberCount}
+              linkTo={(member) => profilePathFor(session, member.id)}
+            />
           </>
         )
       }}

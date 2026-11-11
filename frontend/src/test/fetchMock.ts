@@ -45,3 +45,8 @@ export function mockFetch(routes: FetchRoutes) {
     calls: (key: string) => fetchMock.mock.calls.filter(([input, init]) => requestKey(input, init) === key),
   }
 }
+
+export function sentJson(call: Parameters<typeof fetch>): unknown {
+  const body = call[1]?.body
+  return typeof body === 'string' ? JSON.parse(body) : undefined
+}

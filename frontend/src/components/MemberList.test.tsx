@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { MemberList } from '@/components/MemberList'
 
 const members = [
@@ -27,4 +28,25 @@ test('shows the meta only when provided for a member', () => {
   )
   expect(screen.getByText('44 resolvidas')).toHaveClass('ec-li__meta')
   expect(document.querySelectorAll('.ec-li__meta')).toHaveLength(1)
+})
+
+test('rows are static without linkTo', () => {
+  render(<MemberList members={members} managerId={2} />)
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
+test('with linkTo each whole row is a link named by its content', () => {
+  render(
+    <MemoryRouter>
+      <MemberList members={members} managerId={2} linkTo={(member) => `/perfil/${member.id}`} />
+    </MemoryRouter>,
+  )
+  const [first, second] = screen.getAllByRole('listitem')
+  expect(first).not.toHaveClass('ec-li')
+  const managerLink = within(first).getByRole('link', { name: /marinaalves/ })
+  expect(managerLink).toHaveClass('ec-li')
+  expect(managerLink).toHaveAttribute('href', '/perfil/2')
+  expect(managerLink).not.toHaveAttribute('aria-label')
+  expect(within(managerLink).getByText('Gerente')).toBeInTheDocument()
+  expect(within(second).getByRole('link', { name: /rafasouza/ })).toHaveAttribute('href', '/perfil/1')
 })

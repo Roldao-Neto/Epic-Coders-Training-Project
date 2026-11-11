@@ -1,11 +1,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { AppFrameContext } from '@/components/AppFrame'
 import { AppShell } from '@/components/AppShell'
 import { NavDrawer } from '@/components/NavDrawer'
+import { useToast } from '@/components/useToast'
 import { ptBR } from '@/i18n/pt-BR'
 import { mockFetch } from '@/test/fetchMock'
 import { renderWithProviders } from '@/test/renderWithProviders'
+import { findToast } from '@/test/toasts'
 
 const user = { id: 1, username: 'marinaalves', email: 'marina@example.com', role: 'user', githubName: 'Marina Alves' }
 
@@ -86,4 +89,20 @@ test('the drawer portals into the frame element given by AppFrameContext', async
   const drawer = await screen.findByRole('dialog', { name: ptBR.nav.menu })
   expect(drawer.parentElement).toBe(frame)
   frame.remove()
+})
+
+function DrawerWithToastWhileOpen() {
+  const [open, setOpen] = useState(true)
+  const toast = useToast()
+  useEffect(() => toast.success(ptBR.toasts.attemptRecorded), [toast])
+  return <NavDrawer open={open} onClose={() => setOpen(false)} returnFocusTo={null} items={[]} session={null} />
+}
+
+test('Escape closes the drawer while a toast that appeared after it is visible', async () => {
+  renderWithProviders(<DrawerWithToastWhileOpen />)
+  const drawer = await screen.findByRole('dialog', { name: ptBR.nav.menu })
+  await findToast(ptBR.toasts.attemptRecorded)
+  fireEvent.keyDown(within(drawer).getByRole('button', { name: ptBR.nav.closeMenu }), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByText(ptBR.toasts.attemptRecorded)).toBeInTheDocument()
 })

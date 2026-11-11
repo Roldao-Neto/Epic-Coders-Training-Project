@@ -38,7 +38,7 @@ export function Sidebar({ items, session, onClose }: SidebarProps) {
       )}
       <nav className="ec-nav" aria-label={ptBR.nav.label}>
         {items.map((item) => (
-          <NavLink key={item.icon} className="ec-nav__item" to={item.to}>
+          <NavLink key={item.icon} className="ec-nav__item" to={item.to} end={item.end}>
             <Icon name={item.icon} />
             {item.label}
           </NavLink>

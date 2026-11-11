@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect } from 'react'
 
-export type TopbarOverride = { title: string; backTo: string }
+export type TopbarOverride = { title: string; backTo?: string }
 
 type AppFrameValue = {
   frame: HTMLElement | null

@@ -3,10 +3,10 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import { isSafeReturnUrl, loginUrl } from '@/api/auth'
 import { gap } from '@/components/gap'
 import { Icon, type IconName } from '@/components/Icon'
+import { roadmapsPath } from '@/components/paths'
 import { ptBR } from '@/i18n/pt-BR'
 import { useSession } from '@/auth/session'
 
-const roadmapsPath = '/trilhas'
 const texts = ptBR.login
 
 type LoginError = keyof typeof texts.errors

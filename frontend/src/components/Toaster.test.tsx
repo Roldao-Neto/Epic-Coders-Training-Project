@@ -65,6 +65,25 @@ test('close button removes the toast', async () => {
   expect(screen.queryByText(ptBR.toasts.leaveFailed)).not.toBeInTheDocument()
 })
 
+test('Escape inside a dialog leaves the toast to the dialog, Escape elsewhere closes it', async () => {
+  render(
+    <ToasterProvider>
+      <Trigger show={(toast) => toast.success(ptBR.toasts.commentPublished)} />
+      <div role="dialog" aria-label="dialog">
+        <button type="button">inside</button>
+      </div>
+    </ToasterProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'show' }))
+  await findToast(ptBR.toasts.commentPublished)
+
+  fireEvent.keyDown(screen.getByRole('button', { name: 'inside' }), { key: 'Escape' })
+  expect(screen.getByText(ptBR.toasts.commentPublished)).toBeInTheDocument()
+
+  fireEvent.keyDown(screen.getByRole('button', { name: 'show' }), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByText(ptBR.toasts.commentPublished)).not.toBeInTheDocument())
+})
+
 test('success closes after 6 seconds and errors stay open', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   render(

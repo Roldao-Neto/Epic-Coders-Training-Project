@@ -10,6 +10,22 @@ const alertCircleShape = (
   </>
 )
 
+const clockShape = (
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </>
+)
+
+const xCircleShape = (
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m9 9 6 6M15 9l-6 6" />
+  </>
+)
+
+const thumbsUpPath = 'M7 11v9H4v-9h3ZM7 11l4-7c1.5 0 2.5 1 2.5 2.5V9H19a1.5 1.5 0 0 1 1.5 1.8l-1.3 7.5A2 2 0 0 1 17.2 20H7'
+
 const iconShapes = {
   logo: <path d="m5 8 5 4-5 4M12 17h7" />,
   roadmaps: (
@@ -72,6 +88,9 @@ const iconShapes = {
   transfer: <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   chevronRight: <path d="m9 6 6 6-6 6" />,
+  arrowUp: <path d="M12 19V5M5 12l7-7 7 7" />,
+  arrowDown: <path d="M12 5v14M19 12l-7 7-7-7" />,
+  grip: <path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   loader: <path d="M12 3a9 9 0 1 0 9 9" />,
   lock: (
@@ -86,24 +105,11 @@ const iconShapes = {
       <path d="m20 20-4-4" />
     </>
   ),
-  session: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
-  wrongAnswer: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m9 9 6 6M15 9l-6 6" />
-    </>
-  ),
-  timeLimit: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
+  session: clockShape,
+  clock: clockShape,
+  wrongAnswer: xCircleShape,
+  xCircle: xCircleShape,
+  timeLimit: clockShape,
   accepted: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -135,7 +141,44 @@ const iconShapes = {
       <path d="M12 8.5v4M12 15.5v.01" />
     </>
   ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+    </>
+  ),
+  external: <path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
+  video: (
+    <>
+      <rect x="3" y="6" width="13" height="12" rx="2" />
+      <path d="m16 10 5-3v10l-5-3" />
+    </>
+  ),
+  ban: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 5.6 12.8 12.8" />
+    </>
+  ),
+  upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  play: <path d="M8 5v14l11-7L8 5Z" />,
+  thumbsUp: <path d={thumbsUpPath} />,
+  thumbsDown: (
+    <g transform="rotate(180 12 12)">
+      <path d={thumbsUpPath} />
+    </g>
+  ),
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  folder: <path d="M3 6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z" />,
   refresh: <path d="M20 11a8 8 0 0 0-14-4L4 9M4 5v4h4M4 13a8 8 0 0 0 14 4l2-2M20 19v-4h-4" />,
+  comment: <path d="M4 5h16v11H9l-5 4V5Z" />,
+  reply: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v3" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>
+  ),
   github: <path d={githubMarkPath} fill="currentColor" stroke="none" />,
 } satisfies Record<string, ReactNode>
 

@@ -9,3 +9,17 @@
 .app-frame .ec-scrim--cover { position: fixed; z-index: 30; overflow-y: auto; }
 .app-card-link { color: var(--ink); text-decoration: none; }
 .app-card-link:hover { text-decoration: underline; }
+.app-badge-link { text-decoration: none; }
+.ec-player iframe { width: 100%; height: 100%; border: 0; }
+.app-video-title { font-size: 28px; line-height: 36px; }
+@container frame (max-width: 899px) { .app-video-title { font-size: 22px; line-height: 30px; } }
+.app-comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ec-replies .ec-replies .ec-replies { margin-left: 0; padding-left: 0; border-left: 0; }
+.app-form-column { max-width: 640px; }
+.app-option-title { font-size: 14px; }
+.app-question-likes { min-width: 56px; justify-content: flex-end; }
+@container frame (max-width: 899px) { .app-question-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; } .app-question-row > .app-question-status { grid-column: 1; } .app-question-row > .app-question-likes { grid-column: 2; grid-row: 1 / span 2; } }
+.app-break { overflow-wrap: anywhere; }
+.app-profile-name { font-size: 24px; line-height: 32px; }
+.app-profile-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@container frame (max-width: 899px) { .app-profile-grid { grid-template-columns: minmax(0, 1fr); } }

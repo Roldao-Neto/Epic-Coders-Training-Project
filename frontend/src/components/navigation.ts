@@ -1,6 +1,7 @@
 import { isSafeReturnUrl } from '@/api/auth'
 import type { Me } from '@/api/types'
 import type { IconName } from '@/components/Icon'
+import { myProfilePath } from '@/components/paths'
 import { ptBR } from '@/i18n/pt-BR'
 
 export type NavItem = {
@@ -8,6 +9,7 @@ export type NavItem = {
   icon: IconName
   label: string
   shortLabel: string
+  end?: boolean
 }
 
 const labels = ptBR.nav
@@ -16,7 +18,13 @@ const roadmaps: NavItem = { to: '/trilhas', icon: 'roadmaps', label: labels.road
 const questions: NavItem = { to: '/questoes', icon: 'questions', label: labels.questions, shortLabel: labels.questions }
 const teams: NavItem = { to: '/times', icon: 'teams', label: labels.teams, shortLabel: labels.teams }
 const groups: NavItem = { to: '/grupos', icon: 'groups', label: labels.groups, shortLabel: labels.groupsShort }
-const profile: NavItem = { to: '/perfil', icon: 'profile', label: labels.profile, shortLabel: labels.profileShort }
+const profile: NavItem = {
+  to: myProfilePath,
+  icon: 'profile',
+  label: labels.profile,
+  shortLabel: labels.profileShort,
+  end: true,
+}
 const moderation: NavItem = {
   to: '/moderacao',
   icon: 'moderation',

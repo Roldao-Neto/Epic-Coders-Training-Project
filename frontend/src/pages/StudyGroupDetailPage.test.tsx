@@ -90,6 +90,15 @@ test('the manager sees the crumbs, the lead, the members and the manager actions
   expect(calls('GET /api/users/1')).toHaveLength(0)
 })
 
+test('member rows link to their profiles, the own row to Meu perfil', async () => {
+  renderDetail(rafael, bigGroup)
+  await findHeading()
+  const members = screen.getByRole('heading', { level: 2, name: ptBR.members.title }).closest('section') as HTMLElement
+  expect(within(members).getAllByRole('link')).toHaveLength(5)
+  expect(within(members).getByRole('link', { name: /user1/ })).toHaveAttribute('href', '/perfil/1')
+  expect(within(members).getByRole('link', { name: /user2/ })).toHaveAttribute('href', '/perfil')
+})
+
 test('a manager alone cannot transfer and sees why', async () => {
   renderDetail(marina, group([1]))
   const transfer = await screen.findByRole('button', { name: labels.transfer })

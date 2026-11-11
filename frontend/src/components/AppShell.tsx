@@ -69,7 +69,7 @@ type TopbarProps = MenuTriggerProps & { override: TopbarOverride | null }
 function Topbar({ override, isMenuOpen, onOpenMenu }: TopbarProps) {
   return (
     <header className="ec-topbar">
-      {override ? (
+      {override?.backTo ? (
         <Link className="ec-btn ec-btn--ghost ec-btn--icon" to={override.backTo} aria-label={ptBR.breadcrumbs.back}>
           <Icon name="back" />
         </Link>
@@ -97,7 +97,7 @@ function BottomNav({ items, isMenuOpen, onOpenMenu }: BottomNavProps) {
   return (
     <nav className="ec-bottomnav" aria-label={ptBR.nav.label}>
       {items.map((item) => (
-        <NavLink key={item.icon} to={item.to}>
+        <NavLink key={item.icon} to={item.to} end={item.end}>
           <Icon name={item.icon} />
           <span>{item.shortLabel}</span>
         </NavLink>

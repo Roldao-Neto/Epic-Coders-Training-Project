@@ -16,12 +16,11 @@ import { isMember } from '@/components/members'
 import { MemberSlots } from '@/components/MemberSlots'
 import { NameDialog } from '@/components/NameDialog'
 import { PageState } from '@/components/PageState'
+import { teamPath } from '@/components/paths'
 import { useToast } from '@/components/useToast'
 import { ptBR } from '@/i18n/pt-BR'
 
 const labels = ptBR.teams
-
-const teamPath = (id: number) => `/times/${id}`
 
 export function TeamsPage() {
   const { data: session } = useSession()

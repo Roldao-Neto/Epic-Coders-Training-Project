@@ -157,3 +157,39 @@ test('a page calling useTopbar swaps the topbar to a back link and title until i
   expect(within(topbar).getByText(ptBR.appName)).toBeInTheDocument()
   expect(topbar.querySelector('.ec-logo__mark')).not.toBeNull()
 })
+
+function TitleOnlyPage() {
+  useTopbar({ title: ptBR.profile.title })
+  return <p>profile</p>
+}
+
+test('a title-only topbar override keeps the logo and has no back link', async () => {
+  mockFetch(sessionOf(user))
+  const { container } = renderWithProviders(
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/perfil" element={<TitleOnlyPage />} />
+      </Route>
+    </Routes>,
+    { initialEntries: ['/perfil'] },
+  )
+  const topbar = container.querySelector<HTMLElement>('.ec-topbar')!
+  expect(await within(topbar).findByText(ptBR.profile.title)).toHaveClass('ec-grow', 'ec-trunc')
+  expect(topbar.querySelector('.ec-logo__mark')).not.toBeNull()
+  expect(within(topbar).queryByRole('link', { name: ptBR.breadcrumbs.back })).toBeNull()
+})
+
+test("another user's profile does not mark Meu perfil as current", async () => {
+  mockFetch(sessionOf(user))
+  renderShell('/perfil/5')
+  const { sidebarNav, bottomNav } = await navs()
+  expect(within(sidebarNav).getByRole('link', { name: ptBR.nav.profile })).not.toHaveAttribute('aria-current')
+  expect(within(bottomNav).getByRole('link', { name: ptBR.nav.profileShort })).not.toHaveAttribute('aria-current')
+})
+
+test('Meu perfil is current on /perfil', async () => {
+  mockFetch(sessionOf(user))
+  renderShell('/perfil')
+  const { sidebarNav } = await navs()
+  expect(within(sidebarNav).getByRole('link', { name: ptBR.nav.profile })).toHaveAttribute('aria-current', 'page')
+})

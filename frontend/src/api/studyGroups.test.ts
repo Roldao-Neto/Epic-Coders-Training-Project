@@ -1,4 +1,4 @@
-import { mockFetch } from '@/test/fetchMock'
+import { mockFetch, sentJson } from '@/test/fetchMock'
 import { ApiError } from './http'
 import {
   createStudyGroup,
@@ -18,11 +18,6 @@ const group: StudyGroup = {
   creatorId: 7,
   managerId: 7,
   members: [{ id: 7, username: 'ada' }],
-}
-
-function sentJson(call: Parameters<typeof fetch>): unknown {
-  const body = call[1]?.body
-  return typeof body === 'string' ? JSON.parse(body) : undefined
 }
 
 test('listStudyGroups and getStudyGroup read groups', async () => {

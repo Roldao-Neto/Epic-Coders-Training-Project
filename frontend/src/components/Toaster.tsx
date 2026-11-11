@@ -8,6 +8,9 @@ import { ptBR } from '@/i18n/pt-BR'
 
 const successDurationMs = 6000
 
+const isInsideDialog = (target: EventTarget | null) =>
+  target instanceof Element && target.closest('[role="dialog"]') !== null
+
 type ToastTone = 'success' | 'danger'
 
 type ToastItem = { id: number; tone: ToastTone; title: string; message?: string }
@@ -59,6 +62,9 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
       className="app-toast"
       type={isError ? 'foreground' : 'background'}
       duration={isError ? Infinity : successDurationMs}
+      onEscapeKeyDown={(event) => {
+        if (isInsideDialog(event.target)) event.preventDefault()
+      }}
       onOpenChange={(open) => {
         if (!open) onDismiss(toast.id)
       }}

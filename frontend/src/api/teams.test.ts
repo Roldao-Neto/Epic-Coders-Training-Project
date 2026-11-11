@@ -1,4 +1,4 @@
-import { mockFetch } from '@/test/fetchMock'
+import { mockFetch, sentJson } from '@/test/fetchMock'
 import { ApiError } from './http'
 import {
   createTeam,
@@ -33,11 +33,6 @@ const metrics: Metric = {
   compilationError: 1,
   idlenessLimitExceeded: 0,
   securityViolation: 0,
-}
-
-function sentJson(call: Parameters<typeof fetch>): unknown {
-  const body = call[1]?.body
-  return typeof body === 'string' ? JSON.parse(body) : undefined
 }
 
 test('teams hold at most three members', () => {

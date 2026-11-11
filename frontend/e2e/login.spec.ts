@@ -16,6 +16,7 @@ async function mockSession(page: Page, role: Role | null) {
       ? route.fulfill({ json: session })
       : route.fulfill({ status: 401, contentType: 'application/problem+json', json: { title: 'Unauthorized', status: 401 } }),
   )
+  await page.route('**/api/roadmaps', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/auth/logout', (route) => {
     session = null
     return route.fulfill({ status: 204 })

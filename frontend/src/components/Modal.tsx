@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { useRef, type FormEvent, type ReactNode } from 'react'
+import { useRef, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { apiErrorMessage } from '@/api/http'
 import { useAppFrame } from '@/components/AppFrame'
 import { gap } from '@/components/gap'
@@ -19,6 +19,7 @@ type ModalProps = {
   confirmDisabled?: boolean
   pending?: boolean
   error?: unknown
+  returnFocus?: RefObject<HTMLElement | null>
   children?: ReactNode
 }
 
@@ -35,6 +36,7 @@ export function Modal({
   confirmDisabled = false,
   pending = false,
   error,
+  returnFocus,
   children,
 }: ModalProps) {
   const frame = useAppFrame()
@@ -51,9 +53,14 @@ export function Modal({
   }
 
   function focusOpener(event: Event) {
-    if (!opener.current?.isConnected) return
+    const target = returnFocus?.current ?? opener.current
+    if (!target?.isConnected) return
     event.preventDefault()
-    opener.current.focus()
+    target.focus()
+  }
+
+  function closeOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') changeOpen(false)
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -75,6 +82,7 @@ export function Modal({
             aria-modal="true"
             onOpenAutoFocus={rememberOpener}
             onCloseAutoFocus={focusOpener}
+            onKeyDown={closeOnEscape}
             {...withoutDescription}
           >
             <form noValidate onSubmit={submit}>

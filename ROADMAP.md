@@ -94,14 +94,14 @@ Closed the API gaps that blocked the design in `design/`. Each item updated the 
 - [x] Last verdict on tried questions: profile `tried` entries carry the last non-accepted verdict
 - [x] Banned users list: admin endpoint listing users banned from uploading videos
 
-## 6. Frontend (current)
+## 6. Frontend
 
 Guidelines: `docs/frontend_guidelines.md`.
 
 - [x] Login (GitHub)
 - [x] Teams and study groups
-- [ ] Questions, videos, roadmaps, comments
-- [ ] Profiles & metrics
+- [x] Questions, videos, roadmaps, comments
+- [x] Profiles & metrics
 
 ## 7. Post-MVP
 

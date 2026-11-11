@@ -26,12 +26,12 @@ import { gap } from '@/components/gap'
 import { LoadingList } from '@/components/LoadingList'
 import { isMember } from '@/components/members'
 import { MetricKpis } from '@/components/MetricKpis'
+import { profilePathFor, teamsPath } from '@/components/paths'
 import { retryUnlessNotFound } from '@/components/retryUnlessNotFound'
 import { VerdictChart } from '@/components/VerdictChart'
 import { ptBR } from '@/i18n/pt-BR'
 
 const labels = ptBR.teams
-const teamsPath = '/times'
 
 const teamActionsConfig: CommunityActionsConfig<Team> = {
   kind: 'team',
@@ -79,7 +79,7 @@ function TeamDetail({ team, session }: TeamDetailProps) {
       />
       <div className="ec-grid-main">
         <TeamMetrics teamId={team.id} />
-        <TeamMembers team={team} />
+        <TeamMembers team={team} session={session} />
       </div>
     </>
   )
@@ -113,7 +113,7 @@ function TeamMetrics({ teamId }: { teamId: number }) {
   )
 }
 
-function TeamMembers({ team }: { team: Team }) {
+function TeamMembers({ team, session }: TeamDetailProps) {
   const solvedCounts = useQueries({
     queries: team.members.map((member) => ({
       queryKey: queryKeys.user(member.id),
@@ -134,6 +134,7 @@ function TeamMembers({ team }: { team: Team }) {
       community={team}
       countLabel={labels.slots(team.members.length, teamMaxMembers)}
       metaOf={solvedMeta}
+      linkTo={(member) => profilePathFor(session, member.id)}
     />
   )
 }

@@ -51,11 +51,13 @@ export function CommunityDetailLoader<T extends Community>({
   })
   useTopbar({ title: communityQuery.data?.name ?? fallbackTitle, backTo: listPath })
 
-  if (communityId === null) return <PageState variant="notFound" />
+  if (communityId === null) return <PageState headingLevel={1} variant="notFound" />
   if (!session) return null
   if (communityQuery.isPending) return <LoadingList />
   if (communityQuery.isError) {
-    return <ApiErrorState error={communityQuery.error} onRetry={() => void communityQuery.refetch()} />
+    return (
+      <ApiErrorState headingLevel={1} error={communityQuery.error} onRetry={() => void communityQuery.refetch()} />
+    )
   }
   return children(communityQuery.data, session)
 }
@@ -89,16 +91,17 @@ type CommunityMembersProps = {
   community: Community
   countLabel: string
   metaOf?: (member: Member) => string | undefined
+  linkTo?: (member: Member) => string
 }
 
-export function CommunityMembers({ community, countLabel, metaOf }: CommunityMembersProps) {
+export function CommunityMembers({ community, countLabel, metaOf, linkTo }: CommunityMembersProps) {
   return (
     <section className="ec-stack" style={gap(12)}>
       <div className="ec-row ec-between">
         <h2 className="ec-h2">{ptBR.members.title}</h2>
         <span className="ec-mono ec-muted">{countLabel}</span>
       </div>
-      <MemberList members={community.members} managerId={community.managerId} metaOf={metaOf} />
+      <MemberList members={community.members} managerId={community.managerId} metaOf={metaOf} linkTo={linkTo} />
     </section>
   )
 }

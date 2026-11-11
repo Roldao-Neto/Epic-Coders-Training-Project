@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { loginUrl } from '@/api/auth'
 import { Icon, type IconName } from '@/components/Icon'
+import { roadmapsPath } from '@/components/paths'
 import { ptBR } from '@/i18n/pt-BR'
 
-export type PageStateVariant = 'empty' | 'error' | 'forbidden' | 'notFound' | 'sessionExpired'
+export type PageStateVariant = 'empty' | 'error' | 'forbidden' | 'notFound' | 'sessionExpired' | 'uploadBlocked'
 
 type Tone = 'neutral' | 'danger' | 'warning' | 'info'
 
@@ -14,9 +15,8 @@ const variantStyles: Record<PageStateVariant, { tone: Tone; icon: IconName }> = 
   forbidden: { tone: 'warning', icon: 'lock' },
   notFound: { tone: 'neutral', icon: 'notFound' },
   sessionExpired: { tone: 'info', icon: 'session' },
+  uploadBlocked: { tone: 'danger', icon: 'ban' },
 }
-
-const roadmapsPath = '/trilhas'
 
 type PageStateProps = {
   variant: PageStateVariant
@@ -26,6 +26,7 @@ type PageStateProps = {
   detail?: string | null
   action?: ReactNode
   onRetry?: () => void
+  headingLevel?: 1 | 2
 }
 
 function defaultCode(variant: PageStateVariant): string | undefined {
@@ -40,6 +41,12 @@ function DefaultAction({ variant, onRetry }: Pick<PageStateProps, 'variant' | 'o
         <Link className="ec-btn ec-btn--secondary" to={roadmapsPath}>
           <Icon name="back" />
           <span>{ptBR.states.forbidden.action}</span>
+        </Link>
+      )
+    case 'uploadBlocked':
+      return (
+        <Link className="ec-btn ec-btn--secondary" to={roadmapsPath}>
+          <span>{ptBR.states.uploadBlocked.action}</span>
         </Link>
       )
     case 'notFound':
@@ -68,7 +75,8 @@ function DefaultAction({ variant, onRetry }: Pick<PageStateProps, 'variant' | 'o
   }
 }
 
-export function PageState({ variant, code, title, text, detail, action, onRetry }: PageStateProps) {
+export function PageState({ variant, code, title, text, detail, action, onRetry, headingLevel = 2 }: PageStateProps) {
+  const Heading = headingLevel === 1 ? 'h1' : 'h2'
   const { tone, icon } = variantStyles[variant]
   const eyebrow = code ?? defaultCode(variant)
   const resolvedAction = action ?? <DefaultAction variant={variant} onRetry={onRetry} />
@@ -78,7 +86,7 @@ export function PageState({ variant, code, title, text, detail, action, onRetry 
       <span className="ec-state__icon">
         <Icon name={icon} />
       </span>
-      <h2 className="ec-h2">{title ?? ptBR.states[variant].title}</h2>
+      <Heading className="ec-h2">{title ?? ptBR.states[variant].title}</Heading>
       <p>{text ?? ptBR.states[variant].text}</p>
       {detail && (
         <div className="ec-apierr" role="status">

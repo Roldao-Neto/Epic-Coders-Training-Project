@@ -319,6 +319,16 @@ test('members show their solved count, omitted when the profile is not found', a
   expect(within(manager).getByText(ptBR.members.manager)).toBeInTheDocument()
 })
 
+test('member rows link to their profiles, the own row to Meu perfil', async () => {
+  renderDetail(rafael, fullTeam)
+  await findHeading()
+  const members = screen.getByRole('heading', { level: 2, name: ptBR.members.title }).closest('section') as HTMLElement
+  expect(within(members).getByRole('link', { name: /user1/ })).toHaveClass('ec-li')
+  expect(within(members).getByRole('link', { name: /user1/ })).toHaveAttribute('href', '/perfil/1')
+  expect(within(members).getByRole('link', { name: /user2/ })).toHaveAttribute('href', '/perfil')
+  expect(within(members).getByRole('link', { name: /user3/ })).toHaveAttribute('href', '/perfil/3')
+})
+
 test('an unknown team shows the not found state', async () => {
   renderDetail(marina, null, { 'GET /api/teams/1': notFound })
   expect(await screen.findByRole('heading', { name: ptBR.states.notFound.title })).toBeInTheDocument()

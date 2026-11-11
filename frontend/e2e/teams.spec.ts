@@ -1,7 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
-
-const desktop = { width: 1440, height: 900 }
-const mobile = { width: 390, height: 844 }
+import { expect, test, type Page } from '@playwright/test'
+import { desktop, failOnUnmockedRequests, main, mobile, problem, routeApi, toast } from './apiMock.ts'
 
 type Member = { id: number; username: string }
 type Team = { id: number; name: string; creationDate: string; creatorId: number; managerId: number; members: Member[] }
@@ -51,79 +49,51 @@ function profile(member: Member, solvedCount: number) {
   }
 }
 
-function problem(route: Route, status: number, detail: string) {
-  return route.fulfill({ status, contentType: 'application/problem+json', json: { title: 'Error', status, detail } })
-}
-
 const byId = (left: Member, right: Member) => left.id - right.id
 
-let unmockedRequests: string[] = []
-
-test.beforeEach(() => {
-  unmockedRequests = []
-})
-
-test.afterEach(() => {
-  expect(unmockedRequests).toEqual([])
-})
-
-function unmocked(route: Route, method: string, path: string) {
-  unmockedRequests.push(`${method} ${path}`)
-  return problem(route, 501, `Unmocked ${method} ${path}`)
-}
+failOnUnmockedRequests()
 
 async function mockApi(page: Page, initial: { teams?: Team[]; groups?: StudyGroup[] }) {
   const teams = initial.teams ?? []
   const groups = initial.groups ?? []
   const me = users.find((user) => user.id === session.id) as Member
 
-  await page.route(
-    (url) => url.pathname.startsWith('/api/'),
-    (route) => {
-      const request = route.request()
-      const method = request.method()
-      const path = new URL(request.url()).pathname
+  await routeApi(page, ({ route, method, path }) => {
+    if (method === 'GET' && path === '/api/auth/me') return route.fulfill({ json: session })
+    if (method === 'GET' && path === '/api/teams') return route.fulfill({ json: teams })
+    if (method === 'GET' && path === '/api/study-groups') return route.fulfill({ json: groups })
 
-      if (method === 'GET' && path === '/api/auth/me') return route.fulfill({ json: session })
-      if (method === 'GET' && path === '/api/teams') return route.fulfill({ json: teams })
-      if (method === 'GET' && path === '/api/study-groups') return route.fulfill({ json: groups })
+    const userMatch = /^\/api\/users\/(\d+)$/.exec(path)
+    if (method === 'GET' && userMatch) {
+      const user = users.find((candidate) => candidate.id === Number(userMatch[1]))
+      return user ? route.fulfill({ json: profile(user, user.id * 2) }) : problem(route, 404, 'User not found.')
+    }
 
-      const userMatch = /^\/api\/users\/(\d+)$/.exec(path)
-      if (method === 'GET' && userMatch) {
-        const user = users.find((candidate) => candidate.id === Number(userMatch[1]))
-        return user ? route.fulfill({ json: profile(user, user.id * 2) }) : problem(route, 404, 'User not found.')
-      }
+    const communityMatch = /^\/api\/(teams|study-groups)\/(\d+)(\/metrics|\/members|\/members\/me)?$/.exec(path)
+    if (!communityMatch) return undefined
+    const [, collection, rawId, suffix] = communityMatch
+    const communities: (Team | StudyGroup)[] = collection === 'teams' ? teams : groups
+    const index = communities.findIndex((community) => community.id === Number(rawId))
+    const community = communities[index]
+    if (!community) return problem(route, 404, 'Not found.')
 
-      const communityMatch = /^\/api\/(teams|study-groups)\/(\d+)(\/metrics|\/members|\/members\/me)?$/.exec(path)
-      if (!communityMatch) return unmocked(route, method, path)
-      const [, collection, rawId, suffix] = communityMatch
-      const communities: (Team | StudyGroup)[] = collection === 'teams' ? teams : groups
-      const index = communities.findIndex((community) => community.id === Number(rawId))
-      const community = communities[index]
-      if (!community) return problem(route, 404, 'Not found.')
-
-      if (method === 'GET' && suffix === undefined) return route.fulfill({ json: community })
-      if (method === 'GET' && suffix === '/metrics') return route.fulfill({ json: teamMetrics })
-      if (method === 'DELETE' && suffix === undefined) {
-        communities.splice(index, 1)
-        return route.fulfill({ status: 204 })
-      }
-      if (method === 'POST' && suffix === '/members') {
-        community.members = [...community.members, me].sort(byId)
-        return route.fulfill({ json: community })
-      }
-      if (method === 'DELETE' && suffix === '/members/me') {
-        community.members = community.members.filter((member) => member.id !== me.id)
-        return route.fulfill({ status: 204 })
-      }
-      return unmocked(route, method, path)
-    },
-  )
+    if (method === 'GET' && suffix === undefined) return route.fulfill({ json: community })
+    if (method === 'GET' && suffix === '/metrics') return route.fulfill({ json: teamMetrics })
+    if (method === 'DELETE' && suffix === undefined) {
+      communities.splice(index, 1)
+      return route.fulfill({ status: 204 })
+    }
+    if (method === 'POST' && suffix === '/members') {
+      community.members = [...community.members, me].sort(byId)
+      return route.fulfill({ json: community })
+    }
+    if (method === 'DELETE' && suffix === '/members/me') {
+      community.members = community.members.filter((member) => member.id !== me.id)
+      return route.fulfill({ status: 204 })
+    }
+    return undefined
+  })
 }
-
-const main = (page: Page) => page.locator('main')
-
-const toast = (page: Page, title: string) => page.locator('.ec-toast').filter({ hasText: title })
 
 test.describe('teams at 1440 px', () => {
   test.use({ viewport: desktop })

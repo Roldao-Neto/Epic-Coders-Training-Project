@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useState } from 'react'
+import { useState, type RefObject } from 'react'
 import { ApiError } from '@/api/http'
 import { AppFrameContext } from '@/components/AppFrame'
 import { Modal } from '@/components/Modal'
@@ -12,6 +12,7 @@ type HarnessProps = {
   confirmDisabled?: boolean
   error?: unknown
   frame?: HTMLElement | null
+  returnFocus?: RefObject<HTMLElement | null>
 }
 
 function Harness({ onSubmit = () => {}, frame = null, ...props }: HarnessProps) {
@@ -69,6 +70,17 @@ test('Escape closes the dialog and focus returns to the trigger', async () => {
   fireEvent.keyDown(dialog, { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(trigger).toHaveFocus()
+})
+
+test('a connected returnFocus target wins over the trigger on close', async () => {
+  const target = document.createElement('h2')
+  target.tabIndex = -1
+  document.body.append(target)
+  const { dialog } = openModal({ returnFocus: { current: target } })
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(target).toHaveFocus()
+  target.remove()
 })
 
 test('Cancelar closes the dialog without submitting', async () => {

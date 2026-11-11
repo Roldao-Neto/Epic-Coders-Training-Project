@@ -17,8 +17,8 @@ export function RequireSession({ roles, children }: RequireSessionProps) {
   const location = useLocation()
 
   if (isPending) return <LoadingList />
-  if (isError) return <ApiErrorState error={error} onRetry={() => void refetch()} />
+  if (isError) return <ApiErrorState headingLevel={1} error={error} onRetry={() => void refetch()} />
   if (session === null) return <Navigate replace to={loginRedirectPath(location.pathname + location.search)} />
-  if (roles && !roles.includes(session.role)) return <PageState variant="forbidden" />
+  if (roles && !roles.includes(session.role)) return <PageState headingLevel={1} variant="forbidden" />
   return children
 }

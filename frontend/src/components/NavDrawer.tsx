@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import type { MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import type { Me } from '@/api/types'
 import type { NavItem } from '@/components/navigation'
 import { useAppFrame } from '@/components/AppFrame'
@@ -23,6 +23,10 @@ export function NavDrawer({ open, onClose, returnFocusTo, items, session }: NavD
     if (event.target === event.currentTarget) onClose()
   }
 
+  function closeOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') onClose()
+  }
+
   function focusTrigger(event: Event) {
     if (!returnFocusTo?.isConnected) return
     event.preventDefault()
@@ -32,7 +36,13 @@ export function NavDrawer({ open, onClose, returnFocusTo, items, session }: NavD
   return (
     <Dialog.Root open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <Dialog.Portal container={frame}>
-        <Dialog.Content asChild id={navDrawerId} aria-describedby={undefined} onCloseAutoFocus={focusTrigger}>
+        <Dialog.Content
+          asChild
+          id={navDrawerId}
+          aria-describedby={undefined}
+          onCloseAutoFocus={focusTrigger}
+          onKeyDown={closeOnEscape}
+        >
           <div className="ec-drawer is-open" onClick={closeOnScrimClick}>
             <Dialog.Title className="ec-sr">{ptBR.nav.menu}</Dialog.Title>
             <Sidebar items={items} session={session} onClose={onClose} />
