@@ -22,7 +22,7 @@ GitHub OAuth apps accept one callback URL whose host and port must match, so reg
 
 1. Set `FRONTEND_URL=http://localhost:5173/` in `.env` (container: `docker compose up -d backend`) or run `dotnet user-secrets set "Frontend:Url" http://localhost:5173/` (`dotnet run`).
 2. Start the backend and `npm run dev` in `frontend/`.
-3. Open `http://localhost:5173/api/auth/login`.
+3. Open `http://localhost:5173/` and click "Entrar com GitHub" (`http://localhost:5173/api/auth/login` also works).
 4. After GitHub you land on the SPA with the `EpicCoders.Session` cookie for `localhost`. Cookies ignore the port, so the same value works for Bruno on 5254.
 5. A failure lands on `/?loginError=deactivated|failed`.
 

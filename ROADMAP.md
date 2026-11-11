@@ -86,7 +86,7 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 
 ## 5. API for the Frontend
 
-Closes the gaps in `docs/api_gaps.md` that block the design in `design/`. Each item removes its row from `docs/api_gaps.md` and updates the `Design vs API` table in `docs/frontend_guidelines.md`.
+Closed the API gaps that blocked the design in `design/`. Each item updated the `Design vs API` table in `docs/frontend_guidelines.md`.
 
 - [x] Post-login redirect: the OAuth callback redirects to a configured frontend URL instead of `/api/auth/me`; local login through the Vite proxy (`http://localhost:5173`) documented
 - [x] Author usernames: `authorUsername` in video, question and roadmap video responses (null when the author is unknown)
@@ -98,8 +98,8 @@ Closes the gaps in `docs/api_gaps.md` that block the design in `design/`. Each i
 
 Guidelines: `docs/frontend_guidelines.md`.
 
-- [ ] Login (GitHub)
-- [ ] Teams and study groups
+- [x] Login (GitHub)
+- [x] Teams and study groups
 - [ ] Questions, videos, roadmaps, comments
 - [ ] Profiles & metrics
 

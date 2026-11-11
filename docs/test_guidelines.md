@@ -63,3 +63,30 @@ The pinned CLI is `@usebruno/cli@4.3.0` (`bru` from a global install works the s
 - `comments/`: `create` → `get` → `list` → `reply` → `delete` on `commentId`, under `commentVideoId` (an approved video or the caller's own); expects `404` while that var is empty.
 - Seed log line: `videoRoadmapId`, `commentVideoId`, `linkVideoId`, `otherTeamId`, `otherStudyGroupId`, `banUserId` and `profileUserId` can be filled from the `Dev seed data created` log line (see `docs/backend_guidelines.md`).
 - `users/`: `me` → `get` on `profileUserId` (set by `me`, or in `Local.bru` to view another user); `ban-videos` / `video-bans` / `unban-videos` (admin); `ban-videos` and `unban-videos` use `banUserId`, `404` while empty.
+
+## Frontend
+
+Tests never reach the backend or GitHub. From `frontend/`:
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+npm run test:e2e                     # starts the Vite dev server; first time: npx playwright install chromium
+```
+
+Vitest + Testing Library (jsdom), tests next to their source. `src/test/fetchMock.ts` stubs `fetch` with a `METHOD /path` route table (an unmocked request fails the test); a route may be an array of responses answered in order, the last one repeating, for refetch-after-mutation tests (`test/fetchMock.test.ts`); `src/test/renderWithProviders.tsx` renders under a fresh `QueryClient` (no retries), `ToasterProvider` and a `MemoryRouter`; `src/test/toasts.ts` (`findToast(title)`) returns the `.ec-toast` card. Container queries do not run in jsdom: responsive visibility is asserted in Playwright only.
+
+- API (`api/http.test.ts`, `api/auth.test.ts`, `api/teams.test.ts`, `api/studyGroups.test.ts`, `api/users.test.ts`): JSON, method, path and body, `204`, problem body → `ApiError.detail`, `409` detail, non-JSON error, `loginUrl` with / without / unsafe `returnUrl`.
+- Session (`auth/session.test.tsx`): user, admin, `401` → anonymous, `500` as error, logout clears the session (also on `401`).
+- Guards (`auth/RequireSession.test.tsx`, `App.test.tsx`): loading, error with retry, anonymous redirect to `/?returnUrl=` keeping path and search, visitor on `/trilhas`, `403` for admin on `/perfil` and user on `/moderacao`, `404` route, signed-in user redirected from `/`.
+- Login (`pages/LoginPage.test.tsx`): one `h1`, button `href` with safe / unsafe `returnUrl`, `loginError` alerts, redirect targets, visitor link.
+- Shell (`components/AppShell.test.tsx`, `components/NavDrawer.test.tsx`): items per role, `aria-current`, admin badge, visitor login links, initials, logout; drawer open, `Esc` with focus return, close button, scrim, close on navigation.
+- Shell topbar (`AppShell.test.tsx`): a page calling `useTopbar` shows "Voltar" and its title; leaving restores the logo.
+- States (`PageState`, `ApiErrorState`, `LoadingList`, `Icon` tests): eyebrow, heading, action target, `detail`, retry, `aria-busy`, `aria-hidden`, size class.
+- Feedback and dialogs (`Toaster`, `Modal`, `NameDialog`, `TransferManagerDialog`, `DisbandDialog` tests): toast tone and Radix announce politeness (no `role` on the card), API detail, close, success auto-dismiss (fake timers), error persists; dialog name, `Esc` with focus return, cancel, pending, inline error, danger class; validation and `aria-invalid`, trimmed payload, max 64, manager excluded from transfer, disband enabled only on the exact name.
+- Verdicts and members (`Verdict`, `VerdictChart`, `MetricKpis`, `members`, `MemberSlots`, `MemberList`, `MemberBadges`, `format`, `Tabs` tests): verdict order, zero rows, percentages and widths, zero attempts, row labels; manager first, free slots, limit, initials, badges, date format; tab arrow keys, `aria-selected`, counts.
+- Pages (`TeamsPage`, `TeamDetailPage`, `StudyGroupsPage`, `StudyGroupDetailPage` tests): one `h1`, actions per role (manager, member, outsider, admin, full team), join / create / rename / transfer / leave / disband requests, toasts and navigation, cache effects (rename does not refetch detail or metrics, disband drops the detail cache, a join `409` refetches the list), info alert, metrics and solved counts with a `404` member, tab filters, empty, error and `404`.
+
+Playwright mocks the API with `page.route`:
+
+- `e2e/login.spec.ts` (`/api/auth/me`, `/api/auth/logout`): visitor login page and GitHub link, `loginError` alert, keyboard focus on the login button, user sidebar and logout at 1440 px, admin nav and badge, bottomnav and drawer at 390 px.
+- `e2e/teams.spec.ts` (stateful handlers for `/api/teams*`, `/api/study-groups*`, `/api/users/*`; an `afterEach` guard fails the test on any unmatched request): at 1440 px joining a team (badge + toast), manager KPIs and 8 chart rows, disband disabled until the name is typed, `Esc` with focus return, disband lands on `/times` with a toast, member sees only "Sair", "Meus grupos" tab via arrow keys filters cards; at 390 px the detail topbar shows "Voltar" and the title and an open dialog is in view.

@@ -26,17 +26,48 @@ Out of scope until the backend supports it: live contests, real-time scoreboards
 | Combinable question filter chips | One `GET /api/questions`, filtered client-side by `isExternal` and `videoSolutionId` |
 | Visitor nav sends Times, Grupos and Perfil to login | Questões too (every question endpoint needs a session) |
 | Reorder roadmaps with "Salvar ordem" | One `PUT /api/roadmaps/{id}` per changed roadmap (it replaces all fields); videos via `PUT /api/videos/{id}/placement` |
+| Members shown by full name | The API exposes only `username`: cards and lists show it, initials from it |
+| Team detail shows each member's solved count | One `GET /api/users/{id}` per member (`solved.length`), meta omitted when it fails (`404` for deactivated members) |
+| Manager sees "Sair" | Backend rejects a manager leaving (`409`): "Sair" only for other members; the manager gets Renomear, Transferir gerência (disabled with a reason when alone) and Dissolver |
+| TelaTimes shows "Entrar" on other teams | Hidden on other teams while the user already has a team (backend answers `409`) |
+| Group card lists members | First 4 members, manager first |
+| Group detail | Team detail layout without metrics or per-member requests; dissolving also asks for the typed name |
+| Create / join / leave actions | Hidden for admins (backend `403`); "Criar time" disabled with the info alert while the user has a team |
 
 ## Stack
 
-`frontend/` starts minimal (React, Vite, Tailwind, Vitest, Playwright); install each library below in the first step that uses it.
+Installed: React + TypeScript (`strict`), Vite, oxlint, Tailwind CSS v4 (`@tailwindcss/vite`), React Router, TanStack Query, Radix Dialog, Toast and Tabs, React Hook Form + Zod (`@hookform/resolvers`), Vitest + Testing Library, Playwright. Install the rest in the first step that uses it.
 
-- React + TypeScript (`strict`), Vite, oxlint
-- Design CSS (`tokens.css`, `ec.css`) plus Tailwind CSS v4 (`@tailwindcss/vite`) for layout, light and dark themes
+- Design CSS (`tokens.css`, `ec.css`) for components, Tailwind only for layout, light and dark themes
 - Radix UI primitives (unstyled) for dialogs, tabs, toasts and menus, styled with `ec-*` classes; no shadcn/ui, its styles would compete with `ec.css`
-- React Router, TanStack Query (server state), React Hook Form + Zod (forms)
-- Recharts (verdict metrics)
-- Vitest + Testing Library (unit), Playwright (main flows, `e2e/`)
+- React Hook Form + Zod (forms); verdict metrics use the design's CSS chart (`ec-chart`), no Recharts
+
+## Structure
+
+Routes (pt-BR, keep the paths stable; later items replace the `PlaceholderPage`s):
+
+| Route | Access |
+| --- | --- |
+| `/` | Login page; a signed-in account is redirected to the safe `returnUrl` or `/trilhas` |
+| `/trilhas` | Anyone, visitors included |
+| `/questoes`, `/times`, `/times/:id`, `/grupos`, `/grupos/:id` | Any signed-in account |
+| `/perfil` | `user` only |
+| `/moderacao` | `admin` only |
+| `*` | Not found state |
+
+- `src/App.tsx`: providers and `AppRoutes` (exported for tests).
+- `src/api/`: `http.ts` (`apiFetch`, `ApiError` with `status` / `title` / `detail` from the problem body), `auth.ts` (`getMe`, `logout`, `loginUrl` accepting only safe relative `returnUrl`s: same rule as the backend `PostLoginRedirect`), `teams.ts` (`teamMaxMembers`, list / get / metrics / create / rename / disband / transfer / join / leave), `studyGroups.ts` (same without metrics), `users.ts` (`getUser`), `queryKeys.ts` (TanStack keys; `teams` prefixes `team(id)` and `teamMetrics(id)`, so list invalidations pass `exact: true`), `types.ts`.
+- `src/auth/session.ts`: `useSession()` (`Me`, `null` when anonymous) and `useLogout()`; `RequireSession` (`roles?`) guards a route: loading list, anonymous → `/?returnUrl=<path+search>`, wrong role → forbidden state, query error → `ApiErrorState`.
+- `src/components/`: `AppShell` (layout route: sidebar, topbar, bottomnav), `Sidebar` (shared by desktop and drawer), `NavDrawer` (Radix Dialog portaled into `.ec-frame`), `navigation.ts` (`navItemsFor(session)`; visitors get the user items, all but Trilhas pointing to login), `PageState` (TelaEstados variants), `ApiErrorState` (`401` session expired, `403`, `404`, else `detail` + retry), `LoadingList`, `Icon`.
+  - Frame: `AppFrame` (`AppFrameContext` with the `.ec-frame` element for portals, `useAppFrame()`, `useTopbar({ title, backTo })` for the mobile "Voltar" topbar).
+  - Feedback: `Toaster` (`ToasterProvider`, Radix Toast portaled into the frame; Radix provides the live region: success `background` / polite, errors `foreground` / assertive, so cards carry no `role`) and `useToast()` (`success`, `error` with the API `detail`).
+  - Dialogs (all on `Modal`, Radix Dialog with focus trap, `Esc`, inline error alert, pending state): `NameDialog` (create / rename, Zod), `TransferManagerDialog`, `DisbandDialog` (typed name to confirm); `FieldError` and `describedBy()` link field errors.
+  - Verdicts and metrics: `verdicts.ts` (order, abbreviations, classes, icons, shares, AC rate), `Verdict`, `VerdictChart` (`ec-chart`), `MetricKpis`.
+  - Teams and groups: `members.ts` (`orderedMembers`, `isMember`), `MemberBadges` (`ManagerBadge`, `MemberBadge`), `MemberSlots` (card slots, free slots, limit), `MemberList` (detail list with meta), `CommunityCard` (card grid, card, `JoinButton`), `CommunityDetail` (loader, header with crumbs, actions and dialog wiring, members section shared by both detail pages), `Tabs` (Radix Tabs with counts).
+  - Helpers: `format.ts` (`formatDate`, `dd/mm/aaaa`), `userName.ts` (initials), `gap.ts`, `retryUnlessNotFound` (query `retry` that stops on `404`).
+- `src/pages/`: `LoginPage`, `PlaceholderPage`, `TeamsPage`, `TeamDetailPage`, `StudyGroupsPage`, `StudyGroupDetailPage`.
+- `src/styles/`: copied `tokens.css` / `ec.css` (never edited); `app.css` holds the only app-level rules (full-page frame, hero title size, bottomnav button, fixed toast viewport and dialog scrim, card title link).
+- After a mutation: create → new detail page; disband or leave → list (disband drops the detail cache); join stays, a join `409` refetches the list and detail. Success → toast; dialog errors inline; button errors → error toast.
 
 ## API and Session
 
@@ -56,7 +87,7 @@ Out of scope until the backend supports it: live contests, real-time scoreboards
 - UI in pt-BR; strings in `src/i18n/pt-BR.ts`, never hardcoded in components.
 - Accessibility WCAG 2.2 AA: keyboard navigation, visible focus, ARIA; a verdict or status is never conveyed by color alone (label or icon too).
 - Small reusable components in `src/components`, screens in `src/pages`, API calls only in `src/api` (typed, one function per endpoint).
-- Every piece of data comes from the real API. Read the contract before typing a DTO. Never invent endpoints; record missing ones in `docs/api_gaps.md`.
+- Every piece of data comes from the real API. Read the contract before typing a DTO. Never invent endpoints; record a missing one in `docs/api_gaps.md` (create it if absent: design need, missing endpoint, workaround).
 - Responsive from 390 px (mobile) to 1440 px+ (desktop).
 - No obvious comments.
 
