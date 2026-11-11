@@ -18,6 +18,11 @@ public static class AuthenticationExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<FrontendOptions>()
+            .Bind(configuration.GetSection(FrontendOptions.SectionName))
+            .Validate(IsValidFrontendUrl, "Frontend:Url must be an absolute http(s) URL without user info, query or fragment.")
+            .ValidateOnStart();
+
         services.AddHttpClient<GitHubUserClient>(client =>
         {
             client.BaseAddress = new Uri("https://api.github.com/");
@@ -25,6 +30,7 @@ public static class AuthenticationExtensions
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         });
 
+        services.AddSingleton<PostLoginRedirect>();
         services.AddScoped<GitHubOAuthEvents>();
 
         var github = configuration.GetSection(GitHubOptions.SectionName).Get<GitHubOptions>() ?? new GitHubOptions();
@@ -43,6 +49,18 @@ public static class AuthenticationExtensions
             });
 
         return services;
+    }
+
+    private static bool IsValidFrontendUrl(FrontendOptions options)
+    {
+        if (!options.IsConfigured)
+            return true;
+
+        return Uri.TryCreate(options.Url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            && uri.UserInfo.Length == 0
+            && uri.Query.Length == 0
+            && uri.Fragment.Length == 0;
     }
 
     public static IServiceCollection AddSessionAuthentication(this IServiceCollection services)

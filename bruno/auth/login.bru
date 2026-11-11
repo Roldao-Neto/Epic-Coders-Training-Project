@@ -15,6 +15,10 @@ docs {
   https://github.com/login/oauth/authorize carrying client_id, scope,
   response_type, redirect_uri and state.
 
+  Optional query returnUrl: a same-origin relative path (e.g. /questions) where the
+  callback lands on the SPA. Ignored when Frontend:Url is unset or the value is unsafe;
+  the 302 target is otherwise unchanged.
+
   GitHub:ClientId (and ClientSecret) must be set with dotnet user-secrets, otherwise the
   backend refuses to start (options validation).
 

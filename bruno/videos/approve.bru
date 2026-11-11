@@ -25,6 +25,10 @@ tests {
     test("returns the approved video", function () {
       expect(res.getBody().status).to.equal("Approved");
     });
+    test("has rejectionReason null", function () {
+      expect(res.getBody()).to.have.property("rejectionReason");
+      expect(res.getBody().rejectionReason).to.equal(null);
+    });
   }
 }
 
@@ -38,4 +42,5 @@ settings {
 docs {
   Admin only: 403 for a user session. Sets {{videoId}} to Approved, making it visible to everyone.
   409 when the video is already Approved; 404 once deleted.
+  Clears `rejectionReason` (null).
 }

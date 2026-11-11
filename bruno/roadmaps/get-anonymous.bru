@@ -21,6 +21,14 @@ tests {
     test("returns an open roadmap", function () {
       expect(res.getBody().isOpenAccess).to.equal(true);
     });
+
+    test("videos is an array and each video has authorUsername (string or null)", function () {
+      expect(res.getBody().videos).to.be.an("array");
+      res.getBody().videos.forEach((video) => {
+        expect(video).to.have.property("authorUsername");
+        expect(video.authorUsername === null || typeof video.authorUsername === "string").to.equal(true);
+      });
+    });
   }
 }
 

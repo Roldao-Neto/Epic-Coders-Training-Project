@@ -9,6 +9,7 @@ public class Video
     public TimeSpan Duration { get; set; }
     
     public VideoStatus Status { get; set; }
+    public string? RejectionReason { get; set; }
     public int Position { get; set; }
 
     public DateTime? DeletedWhen { get; set; }

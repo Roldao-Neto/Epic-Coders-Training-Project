@@ -1,0 +1,52 @@
+meta {
+  name: video-bans
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{host}}/api/users/video-bans
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+tests {
+  const hasSession = Boolean(bru.getEnvVar("adminSessionCookie"));
+  const banUserId = bru.getEnvVar("banUserId");
+
+  test("answers 200 with an admin session, 401 without", function () {
+    expect(res.getStatus()).to.equal(hasSession ? 200 : 401);
+  });
+
+  if (hasSession) {
+    test("lists id, username and bannedWhen without email", function () {
+      const body = res.getBody();
+      expect(body).to.be.an("array");
+      body.forEach((entry) => {
+        expect(entry).to.include.keys("id", "username", "bannedWhen");
+        expect(entry).to.not.have.property("email");
+      });
+    });
+
+    if (banUserId) {
+      test("contains banUserId", function () {
+        expect(res.getBody().map((entry) => entry.id)).to.include(Number(banUserId));
+      });
+    }
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+}
+
+docs {
+  Admin only (adminSessionCookie): 403 for a user session. Active users banned from creating videos (`id`, `username`, `bannedWhen`; no email), most recent ban first. Unban with `unban-videos`.
+}

@@ -29,4 +29,14 @@ internal static class TestAccounts
         await db.SaveChangesAsync();
         return admin;
     }
+
+    public static async Task<(User User, Admin Admin, User Deactivated)> AddAuthorOfEachKindAsync(AppDbContext db)
+    {
+        var user = await AddUserAsync(db, "author-user");
+        var admin = await AddAdminAsync(db, "author-admin");
+        var deactivated = await AddUserAsync(db, "author-gone");
+        deactivated.DeletedWhen = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return (user, admin, deactivated);
+    }
 }

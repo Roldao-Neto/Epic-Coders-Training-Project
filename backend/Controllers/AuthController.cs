@@ -3,6 +3,7 @@ using System.Security.Claims;
 using backend.Authorization;
 using backend.Configuration;
 using backend.Contracts;
+using backend.Services;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -18,7 +19,8 @@ public class AuthController : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("login")]
-    public IActionResult Login() => Challenge(GitHubOptions.Scheme);
+    public IActionResult Login([FromQuery] string? returnUrl, [FromServices] PostLoginRedirect redirect) =>
+        Challenge(new AuthenticationProperties { RedirectUri = redirect.ForSuccess(returnUrl) }, GitHubOptions.Scheme);
 
     [HttpGet("me")]
     public ActionResult<MeResponse> Me() => new MeResponse(

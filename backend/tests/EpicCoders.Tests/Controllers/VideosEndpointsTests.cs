@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using backend.Contracts;
 using backend.Data;
 using backend.Models;
+using backend.Services;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,6 +64,9 @@ public class VideosEndpointsTests
         Assert.Equal(VideoStatus.Pending, video.Status);
         Assert.Equal(roadmapId, video.RoadmapId);
         Assert.NotNull(video.AuthorId);
+        Assert.Equal("octocat", video.AuthorUsername);
+        using var json = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
+        Assert.Equal("octocat", json.RootElement.GetProperty("authorUsername").GetString());
         Assert.Equal($"/api/videos/{video.Id}", create.Headers.Location!.AbsolutePath);
     }
 
@@ -163,6 +168,7 @@ public class VideosEndpointsTests
         Assert.Equal(300, video.DurationSeconds);
         Assert.Equal(VideoStatus.Approved, video.Status);
         Assert.NotNull(video.AuthorId);
+        Assert.Equal("octocat", video.AuthorUsername);
 
         var update = await client.PutAsJsonAsync($"/api/videos/{video.Id}",
             new VideoRequest("https://example.com/w", "Three Sum solved", 600));
@@ -298,6 +304,8 @@ public class VideosEndpointsTests
 
         var video = await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{approvedId}");
         Assert.Equal(authorId, video!.AuthorId);
+        Assert.Equal("alice", video.AuthorUsername);
+        Assert.Equal("alice", Assert.Single(list!).AuthorUsername);
         Assert.Null(video.RoadmapId);
         Assert.Equal(2, video.Position);
         Assert.Equal(VideoStatus.Approved, video.Status);
@@ -341,14 +349,134 @@ public class VideosEndpointsTests
         Assert.Empty((await client.GetFromJsonAsync<List<VideoResponse>>("/api/videos/pending"))!);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/videos/{videoId}/approve", null)).StatusCode);
 
-        var reject = await client.PostAsync($"/api/videos/{videoId}/reject", null);
+        var reject = await client.PostAsJsonAsync($"/api/videos/{videoId}/reject", new { reason = "Audio inaudible." });
         Assert.Equal(VideoStatus.Rejected, (await reject.Content.ReadFromJsonAsync<VideoResponse>())!.Status);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/videos/{videoId}/reject", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/videos/{videoId}/reject", new { reason = "Audio inaudible." })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/videos/999/approve", null)).StatusCode);
 
         using var scope2 = factory.Services.CreateScope();
         var stored = await scope2.ServiceProvider.GetRequiredService<AppDbContext>().Videos.FindAsync(videoId);
         Assert.Equal(VideoStatus.Rejected, stored!.Status);
+    }
+
+    private const string RejectionReason = "Audio inaudible after 05:00.";
+
+    private static async Task<string?> StoredRejectionReasonAsync(WebApplicationFactory<Program> factory, int videoId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Videos.FindAsync(videoId);
+        return stored!.RejectionReason;
+    }
+
+    private static async Task RejectDirectlyAsync(WebApplicationFactory<Program> factory, int videoId)
+    {
+        using var scope = factory.Services.CreateScope();
+        await new VideoService(scope.ServiceProvider.GetRequiredService<AppDbContext>()).RejectAsync(videoId, new VideoRejectRequest(RejectionReason));
+    }
+
+    [Fact]
+    public async Task Reject_ForAdmin_ReturnsReason_AndApproveClearsIt()
+    {
+        using var factory = AuthTestFactory.Create();
+        var videoId = await SeedVideoAsync(factory);
+        using var client = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var reject = await client.PostAsJsonAsync($"/api/videos/{videoId}/reject", new { reason = $"  {RejectionReason} " });
+
+        Assert.Equal(HttpStatusCode.OK, reject.StatusCode);
+        using (var json = JsonDocument.Parse(await reject.Content.ReadAsStringAsync()))
+            Assert.Equal(RejectionReason, json.RootElement.GetProperty("rejectionReason").GetString());
+        Assert.Equal(RejectionReason, await StoredRejectionReasonAsync(factory, videoId));
+        Assert.Equal(RejectionReason, (await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{videoId}"))!.RejectionReason);
+
+        var approve = await client.PostAsync($"/api/videos/{videoId}/approve", null);
+        Assert.Null((await approve.Content.ReadFromJsonAsync<VideoResponse>())!.RejectionReason);
+        Assert.Null(await StoredRejectionReasonAsync(factory, videoId));
+    }
+
+    public static TheoryData<string> InvalidRejectBodies =>
+    [
+        "{}",
+        """{ "reason": "   " }""",
+        $$"""{ "reason": "{{new string('a', VideoRejectRequest.ReasonMaxLength + 1)}}" }"""
+    ];
+
+    [Theory]
+    [MemberData(nameof(InvalidRejectBodies))]
+    public async Task Reject_WithInvalidReason_ReturnsBadRequestAndLeavesVideoUnchanged(string body)
+    {
+        using var factory = AuthTestFactory.Create();
+        var videoId = await SeedVideoAsync(factory);
+        using var client = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var response = await client.PostAsync($"/api/videos/{videoId}/reject", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var video = (await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{videoId}"))!;
+        Assert.Equal((VideoStatus.Approved, (string?)null), (video.Status, video.RejectionReason));
+    }
+
+    [Fact]
+    public async Task Reject_WithoutBody_ReturnsUnsupportedMediaTypeAndLeavesVideoUnchanged()
+    {
+        using var factory = AuthTestFactory.Create();
+        var videoId = await SeedVideoAsync(factory);
+        using var client = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var response = await client.PostAsync($"/api/videos/{videoId}/reject", null);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(VideoStatus.Approved, (await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{videoId}"))!.Status);
+        Assert.Null(await StoredRejectionReasonAsync(factory, videoId));
+    }
+
+    [Fact]
+    public async Task RejectedVideo_ShowsReasonToAuthor_HiddenFromOthers_ClearedOnApprove()
+    {
+        using var factory = AuthTestFactory.Create();
+        int othersVideoId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            othersVideoId = (await TestContent.AddVideoAsync(db, author: await TestAccounts.AddUserAsync(db, "alice"))).Id;
+        }
+        using var client = AuthTestFactory.CreateClient(factory);
+        await AuthTestFactory.CompleteLoginAsync(client);
+        var ownVideoId = (await (await client.PostAsJsonAsync("/api/videos", CreateRequest(await SeedRoadmapAsync(factory)))).Content.ReadFromJsonAsync<VideoResponse>())!.Id;
+        await RejectDirectlyAsync(factory, ownVideoId);
+        await RejectDirectlyAsync(factory, othersVideoId);
+
+        Assert.Equal(RejectionReason, (await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{ownVideoId}"))!.RejectionReason);
+        var listed = Assert.Single((await client.GetFromJsonAsync<List<VideoResponse>>("/api/videos"))!);
+        Assert.Equal((ownVideoId, RejectionReason), (listed.Id, listed.RejectionReason));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/videos/{othersVideoId}")).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+            await new VideoService(scope.ServiceProvider.GetRequiredService<AppDbContext>()).ApproveAsync(ownVideoId);
+        Assert.Null((await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{ownVideoId}"))!.RejectionReason);
+    }
+
+    [Fact]
+    public async Task ModerationAndReads_ForAdmin_CarryAuthorUsername()
+    {
+        using var factory = AuthTestFactory.Create();
+        int videoId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var author = await TestAccounts.AddUserAsync(db, "alice");
+            videoId = (await TestContent.AddVideoAsync(db, author: author, status: VideoStatus.Pending)).Id;
+        }
+        using var client = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var pending = await client.GetFromJsonAsync<List<VideoResponse>>("/api/videos/pending");
+        Assert.Equal("alice", Assert.Single(pending!).AuthorUsername);
+        var approve = await client.PostAsync($"/api/videos/{videoId}/approve", null);
+        Assert.Equal("alice", (await approve.Content.ReadFromJsonAsync<VideoResponse>())!.AuthorUsername);
+        Assert.Equal("alice", (await client.GetFromJsonAsync<VideoResponse>($"/api/videos/{videoId}"))!.AuthorUsername);
+        Assert.Equal("alice", Assert.Single((await client.GetFromJsonAsync<List<VideoResponse>>("/api/videos"))!).AuthorUsername);
     }
 
     [Fact]

@@ -24,17 +24,5 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                     join.ToTable("QuestionSolved");
                     join.HasKey("UserId", "QuestionId");
                 });
-
-        builder.HasMany(user => user.QuestionTried)
-            .WithMany()
-            .UsingEntity<Dictionary<string, object>>(
-                "QuestionTried",
-                question => question.HasOne<Question>().WithMany().HasForeignKey("QuestionId").OnDelete(DeleteBehavior.Restrict),
-                user => user.HasOne<User>().WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.Restrict),
-                join =>
-                {
-                    join.ToTable("QuestionTried");
-                    join.HasKey("UserId", "QuestionId");
-                });
     }
 }

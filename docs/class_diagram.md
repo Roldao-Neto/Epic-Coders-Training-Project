@@ -80,12 +80,20 @@ classDiagram
       %% methods
     }
 
+    class Question_tried{
+      %% attributes
+      -last_verdict: Verdict
+
+      %% methods
+    }
+
     class Video{
       %% attributes
       -url: String
       -title: String
       -duration: <int, int>
       -status: Pending | Approved | Rejected
+      -rejection_reason: String
       -position: int
 
       -deleted_when: Date
@@ -134,7 +142,8 @@ classDiagram
     User "*" <--> "*" Question : likes
     User "*" <--> "*" Question : dislikes
     User "1" --> "*" Question : solved
-    User "1" --> "*" Question : tried
+    User "1" --> "*" Question_tried : tried
+    Question_tried "*" --> "1" Question : question
 
     Roadmap "0..1" <--> "*" Roadmap : roadmaps
     Roadmap "1" --> "*" Video : videos

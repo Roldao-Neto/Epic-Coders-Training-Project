@@ -102,6 +102,13 @@ public class PostgresDevDataSeederTests : IAsyncLifetime
             Assert.Equal(original.LastLogin, current.LastLogin);
         }
 
+        var lastVerdicts = await db.Users.AsNoTracking()
+            .SelectMany(user => user.QuestionTried, (user, tried) => new { user.Username, tried.Question.Title, tried.LastVerdict })
+            .OrderBy(row => row.Username).ToListAsync();
+        Assert.Equal(
+            [(DevSeedData.Ana, DevSeedData.GridPathQuestion, Verdict.TimeLimit), (DevSeedData.Beatriz, DevSeedData.WatermelonQuestion, Verdict.WrongAnswer), (DevSeedData.Carla, DevSeedData.ClassicDijkstraQuestion, Verdict.RuntimeError)],
+            lastVerdicts.Select(row => (row.Username, row.Title, row.LastVerdict)));
+
         await using var fresh = NewContext();
         Assert.Equal(DevSeedResult.AlreadySeeded, await SeederOn(fresh).SeedAsync());
         Assert.Equal(after, await CountsAsync(fresh));

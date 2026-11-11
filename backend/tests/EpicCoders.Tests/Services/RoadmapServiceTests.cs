@@ -318,6 +318,30 @@ public class RoadmapServiceTests
     }
 
     [Fact]
+    public async Task Response_RejectedVideo_ShowsReasonToAuthorAndAdmin_ApprovedHasNull()
+    {
+        int roadmapId, rejectedId, approvedId, authorId;
+        const string reason = "Audio inaudible.";
+        await using (var seed = CreateDatabase())
+        {
+            var author = await AddUserAsync(seed, "author");
+            var roadmap = await AddRoadmapAsync(seed);
+            var rejected = await AddVideoAsync(seed, "Rejected", author: author, roadmap: roadmap, status: VideoStatus.Pending);
+            approvedId = (await AddVideoAsync(seed, "Approved", author: author, roadmap: roadmap)).Id;
+            await new VideoService(seed).RejectAsync(rejected.Id, new VideoRejectRequest(reason));
+            (roadmapId, rejectedId, authorId) = (roadmap.Id, rejected.Id, author.Id);
+        }
+
+        foreach (var viewer in new[] { new Viewer(authorId, false), Admin })
+        {
+            await using var db = CreateDatabase();
+            var videos = await VideosAsync(new RoadmapService(db), roadmapId, viewer);
+            Assert.Equal(reason, videos.Single(video => video.Id == rejectedId).RejectionReason);
+            Assert.Null(videos.Single(video => video.Id == approvedId).RejectionReason);
+        }
+    }
+
+    [Fact]
     public async Task Delete_WithActiveVideos_Throws_ButDeletedVideosDoNotBlock()
     {
         await using var db = CreateDatabase();
@@ -336,6 +360,46 @@ public class RoadmapServiceTests
 
     private static async Task<IEnumerable<int>> VideoIdsAsync(RoadmapService service, int roadmapId, Viewer viewer) =>
         (await VideosAsync(service, roadmapId, viewer)).Select(video => video.Id);
+
+    [Theory]
+    [MemberData(nameof(AuthorUsernameViewers))]
+    public async Task GetAndList_VideoAuthorUsername_IsAuthorsUsernameForAnyAccountAndNullWithoutAuthor(string viewerName)
+    {
+        var viewer = AuthorUsernameViewerByName[viewerName];
+        int roadmapId;
+        List<(int VideoId, string? Username)> expected;
+        await using (var seed = CreateDatabase())
+        {
+            var (user, admin, deactivated) = await AddAuthorOfEachKindAsync(seed);
+            var roadmap = await AddRoadmapAsync(seed, isOpenAccess: true);
+            roadmapId = roadmap.Id;
+            expected =
+            [
+                ((await AddVideoAsync(seed, author: user, roadmap: roadmap, position: 0)).Id, "author-user"),
+                ((await AddVideoAsync(seed, author: admin, roadmap: roadmap, position: 1)).Id, "author-admin"),
+                ((await AddVideoAsync(seed, author: deactivated, roadmap: roadmap, position: 2)).Id, "author-gone"),
+                ((await AddVideoAsync(seed, roadmap: roadmap, position: 3)).Id, null)
+            ];
+        }
+
+        await using (var getDb = CreateDatabase())
+        {
+            var videos = await VideosAsync(new RoadmapService(getDb), roadmapId, viewer);
+            Assert.Equal(expected, videos.Select(video => (video.Id, video.AuthorUsername)));
+        }
+        await using var listDb = CreateDatabase();
+        var listed = (await new RoadmapService(listDb).ListAsync(viewer)).Select(roadmap => RoadmapResponse.From(roadmap, viewer)).Single();
+        Assert.Equal(expected, listed.Videos.Select(video => (video.Id, video.AuthorUsername)));
+    }
+
+    private static readonly Dictionary<string, Viewer> AuthorUsernameViewerByName = new()
+    {
+        ["member"] = Member,
+        ["admin"] = Admin,
+        ["anonymous"] = Viewer.Anonymous
+    };
+
+    public static TheoryData<string> AuthorUsernameViewers => [.. AuthorUsernameViewerByName.Keys];
 
     private AppDbContext CreateDatabase() =>
         new(new DbContextOptionsBuilder<AppDbContext>()

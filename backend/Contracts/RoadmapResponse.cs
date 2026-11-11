@@ -25,7 +25,7 @@ public sealed record RoadmapResponse(int Id, string Title, bool IsOpenAccess, in
                 .Where(isVisible)
                 .OrderBy(video => video.Position)
                 .ThenBy(video => video.Id)
-                .Select(video => new RoadmapVideoResponse(video.Id, video.Title, video.Url, (int)video.Duration.TotalSeconds, video.Position, video.Status, video.Author?.Id))]);
+                .Select(video => new RoadmapVideoResponse(video.Id, video.Title, video.Url, (int)video.Duration.TotalSeconds, video.Position, video.Status, video.Author?.Id, video.Author?.Username, video.RejectionReason))]);
     }
 
     private static int? VisibleParentId(Roadmap roadmap, bool authenticated) =>
@@ -34,4 +34,4 @@ public sealed record RoadmapResponse(int Id, string Title, bool IsOpenAccess, in
 
 public sealed record RoadmapSummaryResponse(int Id, string Title, bool IsOpenAccess, int Position);
 
-public sealed record RoadmapVideoResponse(int Id, string Title, string Url, int DurationSeconds, int Position, VideoStatus Status, int? AuthorId);
+public sealed record RoadmapVideoResponse(int Id, string Title, string Url, int DurationSeconds, int Position, VideoStatus Status, int? AuthorId, string? AuthorUsername, string? RejectionReason);

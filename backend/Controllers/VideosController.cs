@@ -28,8 +28,8 @@ public class VideosController(VideoService videos) : ControllerBase
 
     [HttpPost("{id:int}/reject")]
     [Authorize(Policy = AuthorizationExtensions.AdminPolicy)]
-    public async Task<ActionResult<VideoResponse>> Reject(int id, CancellationToken cancellationToken) =>
-        VideoResponse.From(await videos.RejectAsync(id, cancellationToken));
+    public async Task<ActionResult<VideoResponse>> Reject(int id, VideoRejectRequest request, CancellationToken cancellationToken) =>
+        VideoResponse.From(await videos.RejectAsync(id, request, cancellationToken));
 
     [HttpPut("{id:int}/placement")]
     [Authorize(Policy = AuthorizationExtensions.AdminPolicy)]

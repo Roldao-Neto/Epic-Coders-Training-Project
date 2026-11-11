@@ -31,6 +31,7 @@ public static class DevSeedData
     public const string FastIoVideo = "Entrada e saída rápida";
     public const string IterativeDfsVideo = "DFS iterativa";
     public const string KnapsackVideo = "Mochila 0/1";
+    public const string KnapsackRejectionReason = "Áudio inaudível a partir de 05:00; regrave o trecho.";
 
     public const string SumQuestion = "Soma de Dois Números";
     public const string WatermelonQuestion = "Watermelon";

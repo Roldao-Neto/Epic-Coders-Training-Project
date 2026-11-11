@@ -48,7 +48,10 @@ public class VideoService(AppDbContext db)
 
         Apply(video, request);
         if (!viewer.IsAdmin)
+        {
             video.Status = VideoStatus.Pending;
+            video.RejectionReason = null;
+        }
         await db.SaveChangesAsync(cancellationToken);
         return video;
     }
@@ -66,10 +69,18 @@ public class VideoService(AppDbContext db)
         await ActiveVideos().Where(video => video.Status == VideoStatus.Pending).OrderBy(video => video.Id).ToListAsync(cancellationToken);
 
     public async Task<Video> ApproveAsync(int videoId, CancellationToken cancellationToken = default) =>
-        await ChangeStatusAsync(videoId, VideoStatus.Approved, cancellationToken);
+        await ChangeStatusAsync(videoId, VideoStatus.Approved, rejectionReason: null, cancellationToken);
 
-    public async Task<Video> RejectAsync(int videoId, CancellationToken cancellationToken = default) =>
-        await ChangeStatusAsync(videoId, VideoStatus.Rejected, cancellationToken);
+    public async Task<Video> RejectAsync(int videoId, VideoRejectRequest request, CancellationToken cancellationToken = default)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason))
+            throw new InvalidInputException("The rejection reason cannot be blank.");
+        if (reason.Length > VideoRejectRequest.ReasonMaxLength)
+            throw new InvalidInputException($"The rejection reason cannot exceed {VideoRejectRequest.ReasonMaxLength} characters.");
+
+        return await ChangeStatusAsync(videoId, VideoStatus.Rejected, reason, cancellationToken);
+    }
 
     public async Task<Video> PlaceAsync(int videoId, VideoPlacementRequest request, CancellationToken cancellationToken = default)
     {
@@ -84,7 +95,7 @@ public class VideoService(AppDbContext db)
         return video;
     }
 
-    private async Task<Video> ChangeStatusAsync(int videoId, VideoStatus status, CancellationToken cancellationToken)
+    private async Task<Video> ChangeStatusAsync(int videoId, VideoStatus status, string? rejectionReason, CancellationToken cancellationToken)
     {
         var video = await ActiveVideos().SingleOrDefaultAsync(video => video.Id == videoId, cancellationToken)
             ?? throw new NotFoundException("Video not found.");
@@ -92,6 +103,7 @@ public class VideoService(AppDbContext db)
             throw new ConflictException($"The video is already {status}.");
 
         video.Status = status;
+        video.RejectionReason = rejectionReason;
         await db.SaveChangesAsync(cancellationToken);
         return video;
     }

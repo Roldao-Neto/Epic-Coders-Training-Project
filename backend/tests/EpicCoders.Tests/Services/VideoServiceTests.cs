@@ -494,11 +494,11 @@ public class VideoServiceTests
         var video = await AddVideoAsync(db, author: author);
         var service = new VideoService(db);
 
-        var rejected = await service.RejectAsync(video.Id);
+        var rejected = await service.RejectAsync(video.Id, new VideoRejectRequest("Audio inaudible."));
 
         Assert.Equal(VideoStatus.Rejected, rejected.Status);
         await Assert.ThrowsAsync<NotFoundException>(() => service.GetAsync(new Viewer(other.Id, false), video.Id));
-        await Assert.ThrowsAsync<ConflictException>(() => service.RejectAsync(video.Id));
+        await Assert.ThrowsAsync<ConflictException>(() => service.RejectAsync(video.Id, new VideoRejectRequest("Audio inaudible.")));
     }
 
     [Fact]
@@ -509,8 +509,181 @@ public class VideoServiceTests
         var service = new VideoService(db);
 
         await Assert.ThrowsAsync<NotFoundException>(() => service.ApproveAsync(deleted.Id));
-        await Assert.ThrowsAsync<NotFoundException>(() => service.RejectAsync(deleted.Id));
+        await Assert.ThrowsAsync<NotFoundException>(() => service.RejectAsync(deleted.Id, new VideoRejectRequest("Audio inaudible.")));
         await Assert.ThrowsAsync<NotFoundException>(() => service.ApproveAsync(999));
+    }
+
+    private const string RejectionReason = "Audio inaudible after 05:00.";
+
+    private static VideoRejectRequest RejectRequest(string reason = RejectionReason) => new(reason);
+
+    private async Task<Video> LoadVideoAsync(int videoId)
+    {
+        await using var db = CreateDatabase();
+        return await db.Videos.AsNoTracking().SingleAsync(video => video.Id == videoId);
+    }
+
+    [Fact]
+    public async Task Reject_StoresTrimmedReason_AndResponseReturnsIt()
+    {
+        await using var db = CreateDatabase();
+        var video = await AddVideoAsync(db, status: VideoStatus.Pending);
+
+        var rejected = await new VideoService(db).RejectAsync(video.Id, RejectRequest($"  {RejectionReason}  "));
+
+        Assert.Equal(RejectionReason, VideoResponse.From(rejected).RejectionReason);
+        var stored = await LoadVideoAsync(video.Id);
+        Assert.Equal(VideoStatus.Rejected, stored.Status);
+        Assert.Equal(RejectionReason, stored.RejectionReason);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task Reject_WithBlankReason_ThrowsAndLeavesVideoUnchanged(string? reason)
+    {
+        await using var db = CreateDatabase();
+        var video = await AddVideoAsync(db, status: VideoStatus.Pending);
+
+        await Assert.ThrowsAsync<InvalidInputException>(() => new VideoService(db).RejectAsync(video.Id, RejectRequest(reason!)));
+
+        var stored = await LoadVideoAsync(video.Id);
+        Assert.Equal(VideoStatus.Pending, stored.Status);
+        Assert.Null(stored.RejectionReason);
+    }
+
+    [Fact]
+    public async Task Reject_ReasonLength_AcceptsMaxAndRejectsOneMore()
+    {
+        await using var db = CreateDatabase();
+        var tooLong = await AddVideoAsync(db, status: VideoStatus.Pending);
+        var atMax = await AddVideoAsync(db, status: VideoStatus.Pending);
+        var service = new VideoService(db);
+        var maxReason = new string('a', VideoRejectRequest.ReasonMaxLength);
+
+        await Assert.ThrowsAsync<InvalidInputException>(() => service.RejectAsync(tooLong.Id, RejectRequest(maxReason + "a")));
+        await service.RejectAsync(atMax.Id, RejectRequest(maxReason));
+
+        var unchanged = await LoadVideoAsync(tooLong.Id);
+        Assert.Equal(VideoStatus.Pending, unchanged.Status);
+        Assert.Null(unchanged.RejectionReason);
+        Assert.Equal(maxReason, (await LoadVideoAsync(atMax.Id)).RejectionReason);
+    }
+
+    [Fact]
+    public async Task Reject_BlankReasonOnMissingVideo_ThrowsInvalidInputBeforeLookup()
+    {
+        await using var db = CreateDatabase();
+
+        await Assert.ThrowsAsync<InvalidInputException>(() => new VideoService(db).RejectAsync(999, RejectRequest(" ")));
+        await Assert.ThrowsAsync<NotFoundException>(() => new VideoService(db).RejectAsync(999, RejectRequest()));
+    }
+
+    [Fact]
+    public async Task DoubleReject_ThrowsConflict_AndKeepsFirstReason()
+    {
+        await using var db = CreateDatabase();
+        var video = await AddVideoAsync(db, status: VideoStatus.Pending);
+        var service = new VideoService(db);
+        await service.RejectAsync(video.Id, RejectRequest());
+
+        await Assert.ThrowsAsync<ConflictException>(() => service.RejectAsync(video.Id, RejectRequest("Another reason.")));
+
+        Assert.Equal(RejectionReason, (await LoadVideoAsync(video.Id)).RejectionReason);
+    }
+
+    [Fact]
+    public async Task Approve_OfRejectedVideo_ClearsReason()
+    {
+        await using var db = CreateDatabase();
+        var video = await AddVideoAsync(db, status: VideoStatus.Pending);
+        var service = new VideoService(db);
+        await service.RejectAsync(video.Id, RejectRequest());
+
+        var approved = await service.ApproveAsync(video.Id);
+
+        Assert.Null(VideoResponse.From(approved).RejectionReason);
+        var stored = await LoadVideoAsync(video.Id);
+        Assert.Equal(VideoStatus.Approved, stored.Status);
+        Assert.Null(stored.RejectionReason);
+    }
+
+    [Fact]
+    public async Task Update_OfRejectedVideoByAuthor_ResetsToPendingAndClearsReason()
+    {
+        await using var db = CreateDatabase();
+        var author = await AddUserAsync(db, "alice");
+        var video = await AddVideoAsync(db, author: author, status: VideoStatus.Pending);
+        var service = new VideoService(db);
+        await service.RejectAsync(video.Id, RejectRequest());
+
+        await service.UpdateAsync(new Viewer(author.Id, false), video.Id, Request("Re-recorded"));
+
+        var stored = await LoadVideoAsync(video.Id);
+        Assert.Equal(VideoStatus.Pending, stored.Status);
+        Assert.Null(stored.RejectionReason);
+    }
+
+    [Fact]
+    public async Task UpdateByAdminAndPlacement_OfRejectedVideo_KeepStatusAndReason()
+    {
+        await using var db = CreateDatabase();
+        var roadmap = await AddRoadmapAsync(db);
+        var video = await AddVideoAsync(db, roadmap: roadmap, status: VideoStatus.Pending);
+        var service = new VideoService(db);
+        await service.RejectAsync(video.Id, RejectRequest());
+
+        await service.UpdateAsync(Admin, video.Id, Request("Renamed by admin"));
+        var afterEdit = await LoadVideoAsync(video.Id);
+        await service.PlaceAsync(video.Id, new VideoPlacementRequest(roadmap.Id, 7));
+        var afterPlacement = await LoadVideoAsync(video.Id);
+
+        Assert.Equal((VideoStatus.Rejected, RejectionReason), (afterEdit.Status, afterEdit.RejectionReason));
+        Assert.Equal((VideoStatus.Rejected, RejectionReason, 7), (afterPlacement.Status, afterPlacement.RejectionReason, afterPlacement.Position));
+    }
+
+    [Theory]
+    [InlineData(VideoStatus.Pending)]
+    [InlineData(VideoStatus.Approved)]
+    public async Task Response_OfNonRejectedVideo_HasNullReason(VideoStatus status)
+    {
+        await using var db = CreateDatabase();
+        var video = await AddVideoAsync(db, status: status);
+
+        var response = VideoResponse.From(await new VideoService(db).GetAsync(Admin, video.Id));
+
+        Assert.Null(response.RejectionReason);
+    }
+
+    [Fact]
+    public async Task GetAndList_AuthorUsername_IsAuthorsUsernameForAnyAccountAndNullWithoutAuthor()
+    {
+        var expected = await SeedVideoPerAuthorKindAsync();
+
+        foreach (var (videoId, username) in expected)
+        {
+            await using var db = CreateDatabase();
+            var response = VideoResponse.From(await new VideoService(db).GetAsync(Admin, videoId));
+            Assert.Equal(username, response.AuthorUsername);
+        }
+        await using var listDb = CreateDatabase();
+        var listed = (await new VideoService(listDb).ListAsync(Admin)).Select(VideoResponse.From).ToList();
+        Assert.Equal(expected, listed.Select(video => (video.Id, video.AuthorUsername)));
+        Assert.Null(listed.Last().AuthorId);
+    }
+
+    private async Task<List<(int VideoId, string? Username)>> SeedVideoPerAuthorKindAsync()
+    {
+        await using var seed = CreateDatabase();
+        var (user, admin, deactivated) = await AddAuthorOfEachKindAsync(seed);
+        return
+        [
+            ((await AddVideoAsync(seed, author: user)).Id, "author-user"),
+            ((await AddVideoAsync(seed, author: admin)).Id, "author-admin"),
+            ((await AddVideoAsync(seed, author: deactivated)).Id, "author-gone"),
+            ((await AddVideoAsync(seed)).Id, null)
+        ];
     }
 
     private AppDbContext CreateDatabase() =>

@@ -9,6 +9,7 @@ public sealed record QuestionResponse(
     string QuestionPath,
     string? SolutionPath,
     int? AuthorId,
+    string? AuthorUsername,
     int? VideoSolutionId,
     int Likes,
     int Dislikes)
@@ -20,6 +21,7 @@ public sealed record QuestionResponse(
         question.QuestionPath,
         question.SolutionPath,
         question.Author?.Id,
+        question.Author?.Username,
         question.VideoSolution is { DeletedWhen: null, Status: VideoStatus.Approved } video ? video.Id : null,
         question.Likes.Count,
         question.Dislikes.Count);

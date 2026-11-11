@@ -119,7 +119,7 @@ public class DevDataSeeder(AppDbContext db, IOptions<QuestionLimitsOptions> ques
         await videoService.ApproveAsync(fastIo.Id, cancellationToken);
         var iterativeDfs = await CreateVideo(beatriz, DevSeedData.IterativeDfsVideo, "dfs-iterativa", 840, traversal);
         var knapsack = await CreateVideo(carla, DevSeedData.KnapsackVideo, "mochila", 1500, dynamicProgramming);
-        await videoService.RejectAsync(knapsack.Id, cancellationToken);
+        await videoService.RejectAsync(knapsack.Id, new VideoRejectRequest(DevSeedData.KnapsackRejectionReason), cancellationToken);
 
         async Task<Question> CreateQuestion(Viewer author, string title, bool isExternal, string path, string? solutionPath, Video? video)
         {

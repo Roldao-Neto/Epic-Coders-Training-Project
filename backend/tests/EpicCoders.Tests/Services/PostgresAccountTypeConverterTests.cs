@@ -79,7 +79,7 @@ public class PostgresAccountTypeConverterTests : IAsyncLifetime
         disliked.Dislikes.Add(user);
         solved.Metric.Record(Verdict.Accepted);
         user.QuestionSolved.Add(solved);
-        user.QuestionTried.Add(tried);
+        user.QuestionTried.Add(new QuestionTried { User = user, Question = tried, LastVerdict = Verdict.WrongAnswer });
         video.Likes.Add(user);
         otherVideo.Dislikes.Add(user);
         await db.SaveChangesAsync();

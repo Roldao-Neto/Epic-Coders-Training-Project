@@ -34,6 +34,7 @@ services:
       GitHub__ClientId: ${GITHUB_CLIENT_ID}
       GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
       Admin__Emails: ${ADMIN_EMAILS:-}
+      Frontend__Url: ${FRONTEND_URL:-}
       QuestionLimits__TitleMaxLength: ${QUESTION_TITLE_MAX_LENGTH:-200}
       QuestionLimits__PathMaxLength: ${QUESTION_PATH_MAX_LENGTH:-2048}
     depends_on:

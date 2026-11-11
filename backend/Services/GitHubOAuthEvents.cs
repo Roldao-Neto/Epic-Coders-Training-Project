@@ -13,7 +13,11 @@ using SessionOptions = backend.Configuration.SessionOptions;
 
 namespace backend.Services;
 
-public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth, ILogger<GitHubOAuthEvents> logger) : OAuthEvents
+public class GitHubOAuthEvents(
+    GitHubUserClient client,
+    AuthService auth,
+    PostLoginRedirect redirect,
+    ILogger<GitHubOAuthEvents> logger) : OAuthEvents
 {
     public override async Task CreatingTicket(OAuthCreatingTicketContext context)
     {
@@ -38,13 +42,21 @@ public class GitHubOAuthEvents(GitHubUserClient client, AuthService auth, ILogge
             IsPersistent = true
         });
 
-        context.Response.Redirect("/api/auth/me");
+        context.Response.Redirect(context.ReturnUri ?? redirect.ForSuccess(null));
         context.HandleResponse();
     }
 
     public override async Task RemoteFailure(RemoteFailureContext context)
     {
         logger.LogWarning(context.Failure, "GitHub authentication failed");
+
+        if (redirect.IsConfigured)
+        {
+            var reason = context.Failure is AccountDeactivatedException ? LoginErrors.Deactivated : LoginErrors.Failed;
+            context.Response.Redirect(redirect.ForFailure(reason));
+            context.HandleResponse();
+            return;
+        }
 
         var (status, detail) = context.Failure is AccountDeactivatedException
             ? (StatusCodes.Status403Forbidden, context.Failure.Message)

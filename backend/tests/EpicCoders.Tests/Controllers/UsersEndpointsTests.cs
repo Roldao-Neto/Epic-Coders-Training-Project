@@ -19,6 +19,7 @@ public class UsersEndpointsTests
     [Theory]
     [InlineData("/api/users/me")]
     [InlineData("/api/users/1")]
+    [InlineData("/api/users/video-bans")]
     public async Task AnyRoute_WithoutSession_ReturnsUnauthorized(string route)
     {
         using var factory = AuthTestFactory.Create();
@@ -52,6 +53,35 @@ public class UsersEndpointsTests
 
         var byId = await client.GetFromJsonAsync<UserProfileResponse>($"/api/users/{profile.Id}");
         Assert.Equal(profile.Id, byId!.Id);
+    }
+
+    [Fact]
+    public async Task Profile_TriedEntry_CarriesLastVerdictUntilAccepted()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var client = AuthTestFactory.CreateClient(factory);
+        await AuthTestFactory.CompleteLoginAsync(client);
+        var questionId = await SeedQuestionAsync(factory, "Tried");
+        await client.PostAsJsonAsync($"/api/questions/{questionId}/attempts", new AttemptRequest(Verdict.TimeLimit));
+        await client.PostAsJsonAsync($"/api/questions/{questionId}/attempts", new AttemptRequest(Verdict.WrongAnswer));
+
+        using var me = JsonDocument.Parse(await client.GetStringAsync("/api/users/me"));
+        var userId = me.RootElement.GetProperty("id").GetInt32();
+        using var byId = JsonDocument.Parse(await client.GetStringAsync($"/api/users/{userId}"));
+        foreach (var profile in new[] { me.RootElement, byId.RootElement })
+        {
+            var tried = Assert.Single(profile.GetProperty("tried").EnumerateArray());
+            Assert.Equal(questionId, tried.GetProperty("id").GetInt32());
+            Assert.Equal("WrongAnswer", tried.GetProperty("lastVerdict").GetString());
+        }
+
+        await client.PostAsJsonAsync($"/api/questions/{questionId}/attempts", new AttemptRequest(Verdict.Accepted));
+
+        using var solved = JsonDocument.Parse(await client.GetStringAsync("/api/users/me"));
+        Assert.Empty(solved.RootElement.GetProperty("tried").EnumerateArray());
+        var solvedEntry = Assert.Single(solved.RootElement.GetProperty("solved").EnumerateArray());
+        Assert.Equal(questionId, solvedEntry.GetProperty("id").GetInt32());
+        Assert.False(solvedEntry.TryGetProperty("lastVerdict", out _));
     }
 
     [Fact]
@@ -143,6 +173,45 @@ public class UsersEndpointsTests
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsync("/api/users/999/video-ban", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync("/api/users/999/video-ban")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ListVideoBans_ForUser_ReturnsForbidden()
+    {
+        using var factory = AuthTestFactory.Create();
+        using var client = AuthTestFactory.CreateClient(factory);
+        await AuthTestFactory.CompleteLoginAsync(client);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/users/video-bans")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ListVideoBans_AsAdmin_ListsBannedUsersUntilUnbanned()
+    {
+        using var factory = AuthTestFactory.Create();
+        int aliceId;
+        using (var scope = factory.Services.CreateScope())
+            aliceId = (await AddUserAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), "alice")).Id;
+        using var client = await AuthTestFactory.CreateAdminClientAsync(factory);
+
+        var empty = await client.GetAsync("/api/users/video-bans");
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+        Assert.Empty(JsonDocument.Parse(await empty.Content.ReadAsStringAsync()).RootElement.EnumerateArray());
+
+        await client.PutAsync($"/api/users/{aliceId}/video-ban", null);
+        var banned = await client.GetAsync("/api/users/video-bans");
+
+        Assert.Equal(HttpStatusCode.OK, banned.StatusCode);
+        using var body = JsonDocument.Parse(await banned.Content.ReadAsStringAsync());
+        var entry = Assert.Single(body.RootElement.EnumerateArray());
+        Assert.Equal(aliceId, entry.GetProperty("id").GetInt32());
+        Assert.Equal("alice", entry.GetProperty("username").GetString());
+        Assert.Equal(JsonValueKind.String, entry.GetProperty("bannedWhen").ValueKind);
+        Assert.False(entry.TryGetProperty("email", out _));
+        Assert.Equal("alice", (await client.GetFromJsonAsync<UserProfileResponse>($"/api/users/{aliceId}"))!.Username);
+
+        await client.DeleteAsync($"/api/users/{aliceId}/video-ban");
+        Assert.Empty((await client.GetFromJsonAsync<List<VideoBannedUserResponse>>("/api/users/video-bans"))!);
     }
 
     private static async Task<int> SeedQuestionAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory, string title)

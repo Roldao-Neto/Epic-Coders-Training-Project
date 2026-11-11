@@ -10,6 +10,7 @@ public class VideoConfiguration : IEntityTypeConfiguration<Video>
     {
         builder.Property(video => video.Url).HasColumnType("text");
         builder.Property(video => video.Title).HasColumnType("text");
+        builder.Property(video => video.RejectionReason).HasColumnType("text");
 
         builder.HasOne(video => video.Author)
             .WithMany()

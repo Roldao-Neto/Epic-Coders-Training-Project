@@ -32,7 +32,9 @@ public class UserProfileServiceTests
         Assert.Equal(1, profile.Metrics.Accepted);
         Assert.Equal(1, profile.Metrics.WrongAnswer);
         Assert.Equal(solved.Id, Assert.Single(profile.Solved).Id);
-        Assert.Equal("Tried", Assert.Single(profile.Tried).Title);
+        var triedEntry = Assert.Single(profile.Tried);
+        Assert.Equal("Tried", triedEntry.Title);
+        Assert.Equal(Verdict.WrongAnswer, triedEntry.LastVerdict);
         Assert.Null(profile.TeamId);
     }
 
@@ -53,6 +55,30 @@ public class UserProfileServiceTests
         var profile = UserProfileResponse.From(await new UserProfileService(db).GetAsync(user.Id));
 
         Assert.Equal([first.Id, second.Id], profile.Solved.Select(question => question.Id));
+    }
+
+    [Fact]
+    public async Task Get_TriedListsLastVerdictOrderedAndHidesDeletedQuestions()
+    {
+        await using var db = CreateDatabase();
+        var user = await AddUserAsync(db, "alice");
+        var legacy = await AddQuestionAsync(db, "Legacy");
+        var recent = await AddQuestionAsync(db, "Recent");
+        var deleted = await AddQuestionAsync(db, "Deleted");
+        user.QuestionTried.Add(new QuestionTried { User = user, Question = legacy });
+        await db.SaveChangesAsync();
+        var questions = new QuestionService(db, TestLimits.Default);
+        await questions.RecordAttemptAsync(user.Id, recent.Id, Verdict.MemoryLimit);
+        await questions.RecordAttemptAsync(user.Id, deleted.Id, Verdict.WrongAnswer);
+        deleted.DeletedWhen = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        await using var reader = CreateDatabase();
+        var profile = UserProfileResponse.From(await new UserProfileService(reader).GetAsync(user.Id));
+
+        Assert.Equal(
+            [new TriedQuestionResponse(legacy.Id, "Legacy", null), new TriedQuestionResponse(recent.Id, "Recent", Verdict.MemoryLimit)],
+            profile.Tried);
     }
 
     [Fact]

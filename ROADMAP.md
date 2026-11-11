@@ -84,7 +84,17 @@ Order: Teams → Study Groups → Questions → Videos → Roadmaps → Comments
 - [x] Dev seed data
 - [x] Full suite green (guidelines: `docs/test_guidelines.md`)
 
-## 5. Frontend (current)
+## 5. API for the Frontend
+
+Closes the gaps in `docs/api_gaps.md` that block the design in `design/`. Each item removes its row from `docs/api_gaps.md` and updates the `Design vs API` table in `docs/frontend_guidelines.md`.
+
+- [x] Post-login redirect: the OAuth callback redirects to a configured frontend URL instead of `/api/auth/me`; local login through the Vite proxy (`http://localhost:5173`) documented
+- [x] Author usernames: `authorUsername` in video, question and roadmap video responses (null when the author is unknown)
+- [x] Video rejection reason: required on reject, stored, returned to the author and admins
+- [x] Last verdict on tried questions: profile `tried` entries carry the last non-accepted verdict
+- [x] Banned users list: admin endpoint listing users banned from uploading videos
+
+## 6. Frontend (current)
 
 Guidelines: `docs/frontend_guidelines.md`.
 
@@ -93,7 +103,7 @@ Guidelines: `docs/frontend_guidelines.md`.
 - [ ] Questions, videos, roadmaps, comments
 - [ ] Profiles & metrics
 
-## 6. Post-MVP
+## 7. Post-MVP
 
 - [ ] PII anonymization for deactivated accounts (rule in `docs/backend_guidelines.md`)
 - [ ] Admin privileges definition

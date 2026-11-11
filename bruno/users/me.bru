@@ -36,6 +36,15 @@ tests {
       expect(body).to.not.have.property("email");
       expect(body.isBannedFromVideos).to.be.a("boolean");
     });
+
+    test("tried entries carry id, title and lastVerdict", function () {
+      for (const tried of res.getBody().tried) {
+        expect(tried.id).to.be.a("number");
+        expect(tried.title).to.be.a("string");
+        expect(tried).to.have.property("lastVerdict");
+        expect(tried.lastVerdict === null || typeof tried.lastVerdict === "string").to.equal(true);
+      }
+    });
   }
 }
 
@@ -48,4 +57,6 @@ settings {
 
 docs {
   Returns the session user's profile. Unless `profileUserId` is set in `Local.bru`, stores the user's id in the runtime var `profileUserId` for `get`.
+
+  `tried[].lastVerdict`: last non-accepted verdict (null for attempts recorded before it was stored).
 }

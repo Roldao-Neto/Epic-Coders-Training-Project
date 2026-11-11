@@ -45,7 +45,11 @@ public class QuestionsEndpointsTests
         var response = await client.PostAsJsonAsync("/api/questions", ValidRequest);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.NotNull((await response.Content.ReadFromJsonAsync<QuestionResponse>())!.AuthorId);
+        var question = (await response.Content.ReadFromJsonAsync<QuestionResponse>())!;
+        Assert.NotNull(question.AuthorId);
+        Assert.Equal("octocat", question.AuthorUsername);
+        Assert.Equal("octocat", (await client.GetFromJsonAsync<QuestionResponse>($"/api/questions/{question.Id}"))!.AuthorUsername);
+        Assert.Equal("octocat", Assert.Single((await client.GetFromJsonAsync<List<QuestionResponse>>("/api/questions"))!).AuthorUsername);
     }
 
     [Fact]
@@ -57,7 +61,27 @@ public class QuestionsEndpointsTests
         var response = await client.PostAsJsonAsync("/api/questions", ValidRequest);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.NotNull((await response.Content.ReadFromJsonAsync<QuestionResponse>())!.AuthorId);
+        var question = (await response.Content.ReadFromJsonAsync<QuestionResponse>())!;
+        Assert.NotNull(question.AuthorId);
+        Assert.Equal("octocat", question.AuthorUsername);
+    }
+
+    [Fact]
+    public async Task Reads_ForUser_CarryAuthorUsernameOfAdminAuthor()
+    {
+        using var factory = AuthTestFactory.Create();
+        int questionId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var admin = await TestAccounts.AddAdminAsync(db, "root");
+            questionId = (await TestContent.AddQuestionAsync(db, author: admin)).Id;
+        }
+        using var client = AuthTestFactory.CreateClient(factory);
+        await AuthTestFactory.CompleteLoginAsync(client);
+
+        Assert.Equal("root", (await client.GetFromJsonAsync<QuestionResponse>($"/api/questions/{questionId}"))!.AuthorUsername);
+        Assert.Equal("root", Assert.Single((await client.GetFromJsonAsync<List<QuestionResponse>>("/api/questions"))!).AuthorUsername);
     }
 
     [Fact]

@@ -63,6 +63,16 @@ Release gate:
 scripts/release-gate.sh [--bruno]   # release gate: build (warnings as errors), full suite incl. Postgres, optional Bruno
 ```
 
+Frontend (backend running on port 5254; dev server proxies `/api`):
+
+```bash
+cd frontend
+npm install
+npm run dev                          # http://localhost:5173
+npm run lint && npm run typecheck && npm test && npm run build
+npm run test:e2e                     # first time: npx playwright install chromium
+```
+
 Verify the schema:
 
 ```bash
@@ -74,5 +84,4 @@ docker compose exec postgres_db psql -U epic -d epic_coders -c '\dt'
 - Docker Compose
 - Database: PostgreSQL
 - Backend: ASP.NET
-
-// TODO -> Not all technologies have been decided
+- Frontend: React + TypeScript + Vite, Tailwind CSS (details in `docs/frontend_guidelines.md`)

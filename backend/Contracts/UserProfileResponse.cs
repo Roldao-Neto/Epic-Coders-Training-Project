@@ -4,6 +4,8 @@ namespace backend.Contracts;
 
 public sealed record QuestionSummaryResponse(int Id, string Title);
 
+public sealed record TriedQuestionResponse(int Id, string Title, Verdict? LastVerdict);
+
 public sealed record UserProfileResponse(
     int Id,
     string Username,
@@ -12,7 +14,7 @@ public sealed record UserProfileResponse(
     bool IsBannedFromVideos,
     MetricResponse Metrics,
     IReadOnlyList<QuestionSummaryResponse> Solved,
-    IReadOnlyList<QuestionSummaryResponse> Tried)
+    IReadOnlyList<TriedQuestionResponse> Tried)
 {
     public static UserProfileResponse From(User user) => new(
         user.Id,
@@ -22,7 +24,10 @@ public sealed record UserProfileResponse(
         user.VideoBannedWhen is not null,
         MetricResponse.From(user.Metrics),
         Summaries(user.QuestionSolved),
-        Summaries(user.QuestionTried));
+        [.. user.QuestionTried
+            .Where(tried => tried.Question.DeletedWhen is null)
+            .OrderBy(tried => tried.Question.Id)
+            .Select(tried => new TriedQuestionResponse(tried.Question.Id, tried.Question.Title, tried.LastVerdict))]);
 
     private static List<QuestionSummaryResponse> Summaries(IEnumerable<Question> questions) =>
         [.. questions

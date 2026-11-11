@@ -108,7 +108,7 @@ public partial class QuestionService(AppDbContext db, IOptions<QuestionLimitsOpt
             .Include(user => user.Metrics)
             .Include(user => user.Team).ThenInclude(team => team!.Metrics)
             .Include(user => user.QuestionSolved.Where(solvedQuestion => solvedQuestion.Id == questionId))
-            .Include(user => user.QuestionTried.Where(triedQuestion => triedQuestion.Id == questionId))
+            .Include(user => user.QuestionTried.Where(tried => tried.Question.Id == questionId)).ThenInclude(tried => tried.Question)
             .SingleOrDefaultAsync(user => user.Id == callerId, cancellationToken)
             ?? throw new ForbiddenException("Only users can attempt questions.");
         var question = await ActiveQuestions().Include(question => question.Metric)
@@ -121,21 +121,29 @@ public partial class QuestionService(AppDbContext db, IOptions<QuestionLimitsOpt
             team.Metrics.Record(verdict);
 
         var solved = caller.QuestionSolved.Any(solvedQuestion => solvedQuestion.Id == questionId);
+        var triedRow = caller.QuestionTried.SingleOrDefault(tried => tried.Question.Id == questionId);
         if (verdict == Verdict.Accepted)
         {
             if (!solved)
                 caller.QuestionSolved.Add(question);
-            caller.QuestionTried.RemoveAll(triedQuestion => triedQuestion.Id == questionId);
+            if (triedRow is not null)
+            {
+                caller.QuestionTried.Remove(triedRow);
+                db.Remove(triedRow);
+            }
         }
-        else if (!solved && !caller.QuestionTried.Any(triedQuestion => triedQuestion.Id == questionId))
+        else if (!solved)
         {
-            caller.QuestionTried.Add(question);
+            if (triedRow is null)
+                caller.QuestionTried.Add(new QuestionTried { User = caller, Question = question, LastVerdict = verdict });
+            else
+                triedRow.LastVerdict = verdict;
         }
 
         await db.SaveChangesAsync(cancellationToken);
         return new AttemptResponse(
             caller.QuestionSolved.Any(solvedQuestion => solvedQuestion.Id == questionId),
-            caller.QuestionTried.Any(triedQuestion => triedQuestion.Id == questionId));
+            caller.QuestionTried.Any(tried => tried.Question.Id == questionId));
     }
 
     private async Task<ReactionResponse> ReactAsync(

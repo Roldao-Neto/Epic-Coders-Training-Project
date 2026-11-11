@@ -21,6 +21,13 @@ tests {
   test("answers 200 with a session and an id, 404 without an id, 401 without a session", function () {
     expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
   });
+
+  if (res.getStatus() === 200) {
+    test("has authorUsername (string or null)", function () {
+      expect(res.getBody()).to.have.property("authorUsername");
+      expect(res.getBody().authorUsername === null || typeof res.getBody().authorUsername === "string").to.equal(true);
+    });
+  }
 }
 
 settings {
@@ -32,4 +39,5 @@ settings {
 
 docs {
   Any session may read. 404 once the question is deleted.
+  `authorUsername` is the author's username (admins and deactivated authors included), null when the content has no author.
 }

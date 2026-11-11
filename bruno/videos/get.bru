@@ -21,6 +21,16 @@ tests {
     expect(res.getStatus()).to.equal(!hasSession ? 401 : hasId ? 200 : 404);
   });
 
+  if (res.getStatus() === 200) {
+    test("has authorUsername (string or null)", function () {
+      expect(res.getBody()).to.have.property("authorUsername");
+      expect(res.getBody().authorUsername === null || typeof res.getBody().authorUsername === "string").to.equal(true);
+    });
+    test("has rejectionReason (null when not Rejected)", function () {
+      expect(res.getBody()).to.have.property("rejectionReason");
+      if (res.getBody().status !== "Rejected") expect(res.getBody().rejectionReason).to.equal(null);
+    });
+  }
 }
 
 settings {
@@ -33,4 +43,6 @@ settings {
 docs {
   Any session may read an Approved video. Pending and Rejected videos are visible only to their author and admins; 404 for everyone else.
   404 once the video is deleted.
+  `authorUsername` is the author's username (admins and deactivated authors included), null when the content has no author.
+  `rejectionReason` is the admin's reason while the video is Rejected, null otherwise.
 }

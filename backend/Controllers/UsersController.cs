@@ -16,6 +16,11 @@ public class UsersController(UserProfileService profiles, UserModerationService 
     public async Task<ActionResult<UserProfileResponse>> GetMe(CancellationToken cancellationToken) =>
         UserProfileResponse.From(await profiles.GetAsync(User.GetAccountId(), cancellationToken));
 
+    [HttpGet("video-bans")]
+    [Authorize(Policy = AuthorizationExtensions.AdminPolicy)]
+    public async Task<IReadOnlyList<VideoBannedUserResponse>> ListVideoBanned(CancellationToken cancellationToken) =>
+        [.. (await moderation.ListVideoBannedAsync(cancellationToken)).Select(VideoBannedUserResponse.From)];
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<UserProfileResponse>> Get(int id, CancellationToken cancellationToken) =>
         UserProfileResponse.From(await profiles.GetAsync(id, cancellationToken));

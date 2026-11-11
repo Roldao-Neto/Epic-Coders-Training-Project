@@ -125,6 +125,12 @@ public class DevDataSeederTests
         Assert.Equal(5, active.Count(video => video.Status == VideoStatus.Approved));
         Assert.Equal([DevSeedData.IterativeDfsVideo], active.Where(video => video.Status == VideoStatus.Pending).Select(video => video.Title));
         Assert.Equal([DevSeedData.KnapsackVideo], active.Where(video => video.Status == VideoStatus.Rejected).Select(video => video.Title));
+        await using (var readDb = CreateDatabase())
+        {
+            var reasons = await readDb.Videos.Where(video => video.DeletedWhen == null).ToDictionaryAsync(video => video.Title, video => video.RejectionReason);
+            Assert.Equal(DevSeedData.KnapsackRejectionReason, reasons[DevSeedData.KnapsackVideo]);
+            Assert.All(reasons.Where(entry => entry.Key != DevSeedData.KnapsackVideo), entry => Assert.Null(entry.Value));
+        }
         Assert.Equal([DevSeedData.RemovedVideo], videos.Where(video => video.DeletedWhen is not null).Select(video => video.Title));
 
         string AuthorOf(string title) => videos.Single(video => video.Title == title).Author!.Username;
@@ -210,16 +216,21 @@ public class DevDataSeederTests
         await using var db = CreateDatabase();
         await NewSeeder(db).SeedAsync();
 
-        var users = await db.Users
+        await using var reader = CreateDatabase();
+        var users = await reader.Users
             .Include(user => user.Metrics).Include(user => user.Team).ThenInclude(team => team!.Metrics)
-            .Include(user => user.QuestionSolved).Include(user => user.QuestionTried)
+            .Include(user => user.QuestionSolved).Include(user => user.QuestionTried).ThenInclude(tried => tried.Question)
             .ToDictionaryAsync(user => user.Username);
         var ana = users[DevSeedData.Ana];
         Assert.Equal((3, 1, 1, 1), (ana.Metrics.N_Attempts, ana.Metrics.N_Accepted, ana.Metrics.N_WrongAnswer, ana.Metrics.N_TimeLimit));
         Assert.Equal([DevSeedData.SumQuestion], ana.QuestionSolved.Select(question => question.Title));
-        Assert.Equal([DevSeedData.GridPathQuestion], ana.QuestionTried.Select(question => question.Title));
-        Assert.Equal([DevSeedData.WatermelonQuestion], users[DevSeedData.Beatriz].QuestionTried.Select(question => question.Title));
-        Assert.All(users.Values, user => Assert.Empty(user.QuestionSolved.Intersect(user.QuestionTried)));
+        Assert.Equal([DevSeedData.GridPathQuestion], ana.QuestionTried.Select(tried => tried.Question.Title));
+        Assert.Equal([DevSeedData.WatermelonQuestion], users[DevSeedData.Beatriz].QuestionTried.Select(tried => tried.Question.Title));
+        Assert.All(users.Values, user => Assert.Empty(user.QuestionSolved.Intersect(user.QuestionTried.Select(tried => tried.Question))));
+        Assert.Equal(Verdict.TimeLimit, Assert.Single(ana.QuestionTried).LastVerdict);
+        Assert.Equal(Verdict.WrongAnswer, Assert.Single(users[DevSeedData.Beatriz].QuestionTried).LastVerdict);
+        var carlaTried = Assert.Single(users[DevSeedData.Carla].QuestionTried);
+        Assert.Equal((DevSeedData.ClassicDijkstraQuestion, Verdict.RuntimeError), (carlaTried.Question.Title, carlaTried.LastVerdict));
 
         Assert.Equal(6, ana.Team!.Metrics.N_Attempts);
         Assert.Equal(5, users[DevSeedData.Carla].Team!.Metrics.N_Attempts);

@@ -424,6 +424,65 @@ public class QuestionServiceTests
         Assert.Equal(5, user.Metrics.N_Attempts);
     }
 
+    public static TheoryData<Verdict> NonAcceptedVerdicts => [.. Enum.GetValues<Verdict>().Where(verdict => verdict != Verdict.Accepted)];
+
+    [Theory]
+    [MemberData(nameof(NonAcceptedVerdicts))]
+    public async Task Attempt_NonAccepted_StoresVerdictOnTriedRow(Verdict verdict)
+    {
+        await using var db = CreateDatabase();
+        var user = await AddUserAsync(db, "alice");
+        var question = await AddQuestionAsync(db);
+
+        await new QuestionService(db, TestLimits.Default).RecordAttemptAsync(user.Id, question.Id, verdict);
+
+        var tried = Assert.Single(await StoredTriedAsync(user.Id));
+        Assert.Equal(question.Id, tried.Question.Id);
+        Assert.Equal(verdict, tried.LastVerdict);
+    }
+
+    [Fact]
+    public async Task Attempt_LaterNonAccepted_OverwritesLastVerdict()
+    {
+        await using var db = CreateDatabase();
+        var user = await AddUserAsync(db, "alice");
+        var question = await AddQuestionAsync(db);
+        var service = new QuestionService(db, TestLimits.Default);
+
+        await service.RecordAttemptAsync(user.Id, question.Id, Verdict.WrongAnswer);
+        await service.RecordAttemptAsync(user.Id, question.Id, Verdict.TimeLimit);
+
+        Assert.Equal(Verdict.TimeLimit, Assert.Single(await StoredTriedAsync(user.Id)).LastVerdict);
+    }
+
+    [Fact]
+    public async Task Attempt_Accepted_DeletesTriedRow()
+    {
+        await using var db = CreateDatabase();
+        var user = await AddUserAsync(db, "alice");
+        var question = await AddQuestionAsync(db);
+        var service = new QuestionService(db, TestLimits.Default);
+
+        await service.RecordAttemptAsync(user.Id, question.Id, Verdict.WrongAnswer);
+        await service.RecordAttemptAsync(user.Id, question.Id, Verdict.Accepted);
+
+        Assert.Empty(await StoredTriedAsync(user.Id));
+    }
+
+    [Fact]
+    public async Task Attempt_NonAcceptedOnSolved_CreatesNoTriedRow()
+    {
+        await using var db = CreateDatabase();
+        var user = await AddUserAsync(db, "alice");
+        var question = await AddQuestionAsync(db);
+        var service = new QuestionService(db, TestLimits.Default);
+
+        await service.RecordAttemptAsync(user.Id, question.Id, Verdict.Accepted);
+        await service.RecordAttemptAsync(user.Id, question.Id, Verdict.WrongAnswer);
+
+        Assert.Empty(await StoredTriedAsync(user.Id));
+    }
+
     [Fact]
     public async Task Attempt_ByAdmin_Throws()
     {
@@ -643,6 +702,48 @@ public class QuestionServiceTests
 
         await Assert.ThrowsAsync<NotFoundException>(() => service.LinkVideoAsync(new(author.Id, false), question.Id, pending.Id));
         Assert.Equal(pending.Id, (await service.LinkVideoAsync(Admin, question.Id, pending.Id)).VideoSolution!.Id);
+    }
+
+    [Fact]
+    public async Task GetListAndVideoQuestions_AuthorUsername_IsAuthorsUsernameForAnyAccountAndNullWithoutAuthor()
+    {
+        int videoId;
+        List<(int QuestionId, string? Username)> expected;
+        await using (var seed = CreateDatabase())
+        {
+            var (user, admin, deactivated) = await AddAuthorOfEachKindAsync(seed);
+            var video = await AddVideoAsync(seed);
+            videoId = video.Id;
+            expected =
+            [
+                ((await AddQuestionAsync(seed, author: user, video: video)).Id, "author-user"),
+                ((await AddQuestionAsync(seed, author: admin, video: video)).Id, "author-admin"),
+                ((await AddQuestionAsync(seed, author: deactivated, video: video)).Id, "author-gone"),
+                ((await AddQuestionAsync(seed, video: video)).Id, null)
+            ];
+        }
+
+        foreach (var (questionId, username) in expected)
+        {
+            await using var db = CreateDatabase();
+            var response = QuestionResponse.From(await new QuestionService(db, TestLimits.Default).GetAsync(questionId));
+            Assert.Equal(username, response.AuthorUsername);
+        }
+        await using var listDb = CreateDatabase();
+        var listed = (await new QuestionService(listDb, TestLimits.Default).ListAsync()).Select(QuestionResponse.From).ToList();
+        Assert.Equal(expected, listed.Select(question => (question.Id, question.AuthorUsername)));
+        Assert.Null(listed.Last().AuthorId);
+        await using var videoDb = CreateDatabase();
+        var videoQuestions = (await new VideoService(videoDb).ListQuestionsAsync(Admin, videoId)).Select(QuestionResponse.From);
+        Assert.Equal(expected, videoQuestions.Select(question => (question.Id, question.AuthorUsername)));
+    }
+
+    private async Task<List<QuestionTried>> StoredTriedAsync(int userId)
+    {
+        await using var reader = CreateDatabase();
+        var user = await reader.Users.Include(user => user.QuestionTried).ThenInclude(tried => tried.Question)
+            .SingleAsync(user => user.Id == userId);
+        return user.QuestionTried;
     }
 
     private AppDbContext CreateDatabase() =>

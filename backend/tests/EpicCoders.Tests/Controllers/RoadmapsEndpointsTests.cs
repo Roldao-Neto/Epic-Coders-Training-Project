@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 
 using backend.Contracts;
 using backend.Data;
+using backend.Models;
+using backend.Services;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -253,6 +255,56 @@ public class RoadmapsEndpointsTests
         }
 
         Assert.Empty((await client.GetFromJsonAsync<RoadmapResponse>($"/api/roadmaps/{roadmapId}"))!.Videos);
+    }
+
+    [Fact]
+    public async Task Get_OpenRoadmapWithoutSession_CarriesVideoAuthorUsername()
+    {
+        using var factory = AuthTestFactory.Create();
+        int roadmapId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var author = await TestAccounts.AddUserAsync(db, "alice");
+            var roadmap = await TestContent.AddRoadmapAsync(db, isOpenAccess: true);
+            roadmapId = roadmap.Id;
+            await TestContent.AddVideoAsync(db, author: author, roadmap: roadmap);
+            await TestContent.AddVideoAsync(db, roadmap: roadmap, position: 1);
+        }
+        using var anonymous = AuthTestFactory.CreateClient(factory);
+
+        var roadmapResponse = await anonymous.GetFromJsonAsync<RoadmapResponse>($"/api/roadmaps/{roadmapId}");
+
+        Assert.Equal(["alice", null], roadmapResponse!.Videos.Select(video => video.AuthorUsername));
+    }
+
+    [Fact]
+    public async Task Get_RejectedVideo_ShowsReasonToAuthor_HiddenFromOthers()
+    {
+        const string reason = "Audio inaudible.";
+        using var factory = AuthTestFactory.Create();
+        var roadmapId = await SeedRoadmapAsync(factory);
+        int othersVideoId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var roadmap = await db.Roadmaps.FindAsync(roadmapId);
+            othersVideoId = (await TestContent.AddVideoAsync(db, author: await TestAccounts.AddUserAsync(db, "alice"), roadmap: roadmap, position: 1)).Id;
+        }
+        using var client = AuthTestFactory.CreateClient(factory);
+        await AuthTestFactory.CompleteLoginAsync(client);
+        var created = await client.PostAsJsonAsync("/api/videos", new VideoCreateRequest("https://example.com/v", "Two Sum solved", 300, roadmapId));
+        var ownVideoId = (await created.Content.ReadFromJsonAsync<VideoResponse>())!.Id;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var videos = new VideoService(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+            await videos.RejectAsync(ownVideoId, new VideoRejectRequest(reason));
+            await videos.RejectAsync(othersVideoId, new VideoRejectRequest(reason));
+        }
+
+        var roadmapVideo = Assert.Single((await client.GetFromJsonAsync<RoadmapResponse>($"/api/roadmaps/{roadmapId}"))!.Videos);
+
+        Assert.Equal((ownVideoId, VideoStatus.Rejected, reason), (roadmapVideo.Id, roadmapVideo.Status, roadmapVideo.RejectionReason));
     }
 
     private static async Task<(int RoadmapId, int VideoId)> SeedRoadmapWithVideoAsync(WebApplicationFactory<Program> factory)

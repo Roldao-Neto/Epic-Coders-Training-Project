@@ -6,12 +6,18 @@ meta {
 
 post {
   url: {{host}}/api/videos/{{videoId}}/reject
-  body: none
+  body: json
   auth: none
 }
 
 headers {
   Cookie: EpicCoders.Session={{adminSessionCookie}}
+}
+
+body:json {
+  {
+    "reason": "Áudio inaudível; regrave o trecho."
+  }
 }
 
 tests {
@@ -24,6 +30,9 @@ tests {
   if (hasSession && hasId) {
     test("returns the rejected video", function () {
       expect(res.getBody().status).to.equal("Rejected");
+    });
+    test("returns the sent rejectionReason", function () {
+      expect(res.getBody().rejectionReason).to.equal("Áudio inaudível; regrave o trecho.");
     });
   }
 }
@@ -38,4 +47,5 @@ settings {
 docs {
   Admin only: 403 for a user session. Sets {{videoId}} to Rejected; an Approved video may be rejected (unpublished).
   409 when the video is already Rejected; 404 once deleted. The author and admins still see a rejected video.
+  Body `{ reason }` required (trimmed, 1-500 chars, `400` otherwise). Stored and returned as `rejectionReason` to the author and admins; cleared on approve and when the author's edit resets the video to Pending.
 }

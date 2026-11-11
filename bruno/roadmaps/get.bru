@@ -30,6 +30,16 @@ tests {
       res.getBody().children.forEach((child) => expect(child.position).to.be.a("number"));
     });
   }
+
+  if (res.getStatus() === 200) {
+    test("videos is an array and each video has authorUsername (string or null)", function () {
+      expect(res.getBody().videos).to.be.an("array");
+      res.getBody().videos.forEach((video) => {
+        expect(video).to.have.property("authorUsername");
+        expect(video.authorUsername === null || typeof video.authorUsername === "string").to.equal(true);
+      });
+    });
+  }
 }
 
 settings {
@@ -41,4 +51,6 @@ settings {
 
 docs {
   Open roadmaps are readable with or without a session; `children` holds the active child roadmaps and `videos` the visible ones (pending/rejected only for their author and admins), both ordered by `position` then id. 404 once the roadmap is deleted.
+  `authorUsername` is the author's username (admins and deactivated authors included), null when the content has no author.
+  `videos[].rejectionReason` is the admin's reason while the video is Rejected, null otherwise.
 }

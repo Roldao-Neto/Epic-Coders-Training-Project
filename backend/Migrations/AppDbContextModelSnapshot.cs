@@ -67,21 +67,6 @@ namespace backend.Migrations
                     b.ToTable("QuestionSolved", (string)null);
                 });
 
-            modelBuilder.Entity("QuestionTried", b =>
-                {
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("QuestionId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("UserId", "QuestionId");
-
-                    b.HasIndex("QuestionId");
-
-                    b.ToTable("QuestionTried", (string)null);
-                });
-
             modelBuilder.Entity("StudyGroupMembers", b =>
                 {
                     b.Property<int>("StudyGroupId")
@@ -310,6 +295,24 @@ namespace backend.Migrations
                     b.ToTable("Questions");
                 });
 
+            modelBuilder.Entity("backend.Models.QuestionTried", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LastVerdict")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "QuestionId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("QuestionTried", (string)null);
+                });
+
             modelBuilder.Entity("backend.Models.Roadmap", b =>
                 {
                     b.Property<int>("Id")
@@ -446,6 +449,9 @@ namespace backend.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("integer");
 
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text");
+
                     b.Property<int?>("RoadmapId")
                         .HasColumnType("integer");
 
@@ -522,21 +528,6 @@ namespace backend.Migrations
                 });
 
             modelBuilder.Entity("QuestionSolved", b =>
-                {
-                    b.HasOne("backend.Models.Question", null)
-                        .WithMany()
-                        .HasForeignKey("QuestionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("backend.Models.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("QuestionTried", b =>
                 {
                     b.HasOne("backend.Models.Question", null)
                         .WithMany()
@@ -655,6 +646,25 @@ namespace backend.Migrations
                     b.Navigation("VideoSolution");
                 });
 
+            modelBuilder.Entity("backend.Models.QuestionTried", b =>
+                {
+                    b.HasOne("backend.Models.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.User", "User")
+                        .WithMany("QuestionTried")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("backend.Models.Roadmap", b =>
                 {
                     b.HasOne("backend.Models.Roadmap", "Father")
@@ -767,6 +777,8 @@ namespace backend.Migrations
                 {
                     b.Navigation("Metrics")
                         .IsRequired();
+
+                    b.Navigation("QuestionTried");
                 });
 #pragma warning restore 612, 618
         }

@@ -12,7 +12,7 @@ public class UserProfileService(AppDbContext db)
             .Include(user => user.Metrics)
             .Include(user => user.Team)
             .Include(user => user.QuestionSolved)
-            .Include(user => user.QuestionTried)
+            .Include(user => user.QuestionTried).ThenInclude(tried => tried.Question)
             .SingleOrDefaultAsync(user => user.Id == userId && user.DeletedWhen == null, cancellationToken)
         ?? throw new NotFoundException("User not found.");
 }
