@@ -34,15 +34,21 @@ services:
       GitHub__ClientId: ${GITHUB_CLIENT_ID}
       GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
       Admin__Emails: ${ADMIN_EMAILS:-}
-      Frontend__Url: ${FRONTEND_URL:-}
+      Frontend__Url: ${FRONTEND_URL:-http://localhost:${FRONTEND_PORT:-5173}/}
       QuestionLimits__TitleMaxLength: ${QUESTION_TITLE_MAX_LENGTH:-200}
       QuestionLimits__PathMaxLength: ${QUESTION_PATH_MAX_LENGTH:-2048}
     depends_on:
       postgres_db:
         condition: service_healthy
 
-  # frontend:
-  #   build: ./frontend
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

@@ -27,12 +27,12 @@ System admin priviledges have not been decided just yet. The goal is to be the s
 
 ## Build and Test Commands
 
-Ensure `.env` is correctly set. Both paths use port 5254, so run one at a time.
+Ensure `.env` is correctly set. Both paths use port 5254 (and the Docker frontend uses 5173, like `npm run dev`), so run one at a time.
 
 Full stack (Docker):
 
 ```bash
-docker compose up -d --build         # postgres_db + backend on http://localhost:5254, migrations applied on startup
+docker compose up -d --build         # postgres_db, backend on http://localhost:5254 (migrations on startup), frontend on http://localhost:5173
 docker compose ps                    # wait for healthy
 SEED_DEV_DATA=true docker compose up -d --build   # optional dev seed data (Development only, idempotent)
 ```

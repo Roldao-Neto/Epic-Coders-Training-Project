@@ -107,7 +107,7 @@ Routes (pt-BR, keep the paths stable). Every page but `LoginPage` is `React.lazy
 ## API and Session
 
 - Dev server proxies `/api` and `/health` to `BACKEND_URL` (default `http://localhost:5254`), so the `EpicCoders.Session` cookie is same-origin. The backend has no CORS; production must also serve the SPA and the API from one origin.
-- Login is a full-page navigation to `/api/auth/login?returnUrl=<path>` (`returnUrl` optional); the backend returns to the SPA, and `?loginError=deactivated|failed` on the landing URL means a failed login. Local dev needs `FRONTEND_URL=http://localhost:5173/` plus the 5173 callback URL (see `bruno/auth/callback.md`).
+- Login is a full-page navigation to `/api/auth/login?returnUrl=<path>` (`returnUrl` optional); the backend returns to the SPA, and `?loginError=deactivated|failed` on the landing URL means a failed login. Docker and `dotnet run` both default `Frontend:Url` to `http://localhost:5173/`; the GitHub OAuth app needs the 5173 callback URL (see `bruno/auth/callback.md`).
 - Logout is `POST /api/auth/logout`. The session is read with `GET /api/auth/me` (`role`: `user` or `admin`).
 - `401` → logged out state; `403` → forbidden message; every error body is `application/problem+json`, show its `detail`.
 - Admins have no user profile (`GET /api/users/me` answers `404`), cannot join teams or groups, react or record attempts: hide those actions for `role === 'admin'`.
@@ -130,5 +130,6 @@ Routes (pt-BR, keep the paths stable). Every page but `LoginPage` is `React.lazy
 
 From `frontend/`, with the backend running (see `AGENTS.md`):
 
+- Docker: the `frontend` service (`frontend/Dockerfile`) builds the app and serves it with nginx on 5173; `frontend/nginx.conf` proxies `/api` and `/health` to the backend, keeping the `Host` header so the OAuth callback stays on 5173.
 - `npm run dev` (http://localhost:5173), `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`
 - `npm run test:e2e` (first time: `npx playwright install chromium`)
